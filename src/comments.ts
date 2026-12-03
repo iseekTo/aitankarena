@@ -35,6 +35,8 @@ export class LocalCommentStore implements CommentStore {
 const NAME_MAX = 24;
 const TEXT_MAX = 500;
 const AVATAR_COLORS = ['#D93829', '#2E8B57', '#2563EB', '#7C3AED', '#E08A00', '#0E9F9F', '#C2367A'];
+// This is a public, cosmetic label only. Vite exposes VITE_* values to visitors.
+const SITE_OWNER_NAME = import.meta.env.VITE_SITE_OWNER_NAME?.trim().toLocaleLowerCase() ?? '';
 
 function timeAgo(ts: number): string {
   const s = Math.max(1, Math.floor((Date.now() - ts) / 1000));
@@ -115,7 +117,8 @@ export function mountComments(root: HTMLElement, store: CommentStore) {
     const body = h('div', 'c-body');
     const meta = h('div', 'c-meta');
     meta.append(h('b', 'c-name', display));
-    if (c.owner) {
+    const isOwner = c.owner === true || (!!SITE_OWNER_NAME && display.trim().toLocaleLowerCase() === SITE_OWNER_NAME);
+    if (isOwner) {
       meta.append(h('span', 'c-owner', 'Site Owner'));
       wrap.classList.add('is-owner');
     }

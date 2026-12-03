@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+# Challenge links (?challenge=...) are the same page with a different map seed — don't index duplicates.
+Disallow: /*?challenge=
+
+Sitemap: https://aitankarena.com/sitemap.xml

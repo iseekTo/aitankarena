@@ -1,0 +1,912 @@
+import './style.css';
+import {
+  BULLET_SPEEDS, COUNTDOWN, DT, MODELS, POWERS, ROUNDS_PER_SERIES, W,
+  type BulletSpeedKey, type Difficulty, type ModelId, type MoveMode,
+} from './config';
+import { EMPTY_INPUT, Game } from './game';
+import { Renderer } from './render';
+import { Sfx } from './audio';
+import { Input, isFormTarget, keyLabel, MOVE_CODES } from './input';
+import { DEFAULT_FIRE_KEYS, defaultStats, loadSettings, loadStats, saveSettings, saveStats } from './storage';
+import { ICONS, tankIcon } from './icons';
+import { LocalCommentStore, mountComments } from './comments';
+import { IS_PORTAL, platform } from './platform';
+import { SOCIAL, cardBlob, challengeUrl, drawCard, readChallengeSeed, shareText, type ShareData } from './share';
+
+// ───────────────────────── helpers ─────────────────────────
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const setText = (el: HTMLElement, s: string) => { if (el.textContent !== s) el.textContent = s; };
+const zeroWins = () => Object.fromEntries(MODELS.map((m) => [m.id, 0])) as Record<ModelId, number>;
+const newSeed = () => (Math.random() * 2 ** 31) >>> 0;
+const pan = (x: number) => ((x / W) * 2 - 1) * 0.7;
+
+function fmtTime(t: number): string {
+  const tenths = Math.max(0, Math.floor(t * 10));
+  const m = Math.floor(tenths / 600), s = Math.floor((tenths % 600) / 10), d = tenths % 10;
+  return `${m}:${String(s).padStart(2, '0')}.${d}`;
+}
+
+let toastTimer = 0;
+function toast(msg: string, who?: string, accent?: string) {
+  const el = $('toast');
+  if (who && accent) {
+    const [name, rest] = [msg.split(' got ')[0], msg.slice(msg.indexOf(' got ') + 5)];
+    const [power, desc] = rest.split(' — ');
+    el.innerHTML = '';
+    const b = document.createElement('b'); b.textContent = name; b.style.color = who;
+    const p = document.createElement('b'); p.textContent = power; p.style.color = accent;
+    const d = document.createElement('small'); d.textContent = desc;
+    el.append(b, ' got ', p, d);
+    el.style.borderColor = accent;
+  } else {
+    el.textContent = msg;
+    el.style.borderColor = '';
+  }
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+// ───────────────────────── state ─────────────────────────
+const settings = loadSettings();
+let stats = loadStats();
+const sfx = new Sfx(settings.volume, settings.muted, settings.musicVolume, settings.musicOn);
+const input = new Input(settings.fireKeys);
+const renderer = new Renderer($<HTMLCanvasElement>('game'));
+
+interface Series {
+  player: ModelId;
+  round: number;
+  wins: Record<ModelId, number>;
+  draws: number;
+  youWins: number;
+  youKills: number;
+  seed: number; // base seed: round N uses a seed derived from it → challenge links replay the same maps
+  done: number; // rounds finished
+}
+
+type Screen = 'select' | 'play';
+let screen: Screen = 'select';
+let selIndex = Math.max(0, MODELS.findIndex((m) => m.id === settings.lastModel));
+let series: Series | null = null;
+let game!: Game;
+let paused = false;
+let pausedByModal = false;
+let speedMult = 1;
+let skipping = false;
+let resultVisible = false;
+let resultTimer = -1;
+let attractTimer = -1;
+let lastCount = 0;
+let rebind: { index: number; btn: HTMLButtonElement } | null = null;
+
+const isLive = () => game.phase === 'countdown' || game.phase === 'playing' || game.phase === 'ending';
+
+const roundSeed = (base: number, round: number) => (Math.imul(base ^ 0x5bd1e995, 2654435761) + round * 0x9e3779b1) >>> 0;
+let challengeSeed = readChallengeSeed();
+const newSeries = (player: ModelId): Series => {
+  const seed = challengeSeed ?? newSeed();
+  challengeSeed = null; // only the first series after opening a challenge link replays it
+  return { player, round: 1, wins: zeroWins(), draws: 0, youWins: 0, youKills: 0, seed, done: 0 };
+};
+
+function makeGame(player: ModelId | null, attract: boolean) {
+  game = new Game({
+    seed: series && !attract ? roundSeed(series.seed, series.round) : newSeed(),
+    playerModel: player,
+    bulletSpeed: BULLET_SPEEDS[settings.bulletSpeed],
+    difficulty: settings.difficulty,
+  });
+  if (attract) game.beginImmediately();
+  renderTankList();
+}
+
+// ───────────────────────── flow ─────────────────────────
+function openSelect() {
+  screen = 'select';
+  series = null;
+  paused = false;
+  skipping = false;
+  speedMult = 1;
+  resultVisible = false;
+  resultTimer = -1;
+  for (const id of ['ovResult', 'ovPause', 'spectateBar']) $(id).classList.add('hidden');
+  sfx.track('menu');
+  $('selectScreen').classList.remove('hidden');
+  makeGame(null, true);
+  renderCards();
+  updateTopbar();
+  platform.gameplayStop();
+}
+
+function deploy(model: ModelId) {
+  sfx.unlock();
+  sfx.click();
+  settings.lastModel = model;
+  saveSettings(settings);
+  series = newSeries(model);
+  screen = 'play';
+  $('selectScreen').classList.add('hidden');
+  newRound();
+}
+
+/** Every round (including the first) goes straight into the 3-2-1 countdown. */
+function newRound() {
+  if (!series) return;
+  makeGame(series.player, false);
+  paused = false;
+  speedMult = 1;
+  skipping = false;
+  resultVisible = false;
+  resultTimer = -1;
+  lastCount = 0;
+  setSpeedButtons(1);
+  for (const id of ['ovResult', 'ovPause', 'spectateBar']) $(id).classList.add('hidden');
+  const p = game.player;
+  sfx.track('battle');
+  updateTopbar();
+  startRound();
+}
+
+function startRound() {
+  if (game.phase !== 'preview') return;
+  sfx.unlock();
+  game.begin();
+  lastCount = 99;
+  platform.gameplayStart();
+}
+
+function handleRoundEnd(winner: number) {
+  if (screen === 'select') { attractTimer = 2.5; return; }
+  if (!series) return;
+  platform.gameplayStop();
+  skipping = false;
+  speedMult = 1;
+  const p = game.player;
+  const w = winner >= 0 ? game.tanks[winner] : null;
+
+  stats.rounds++;
+  series.done++;
+  if (w) { stats.modelWins[w.model.id]++; series.wins[w.model.id]++; }
+  else { stats.draws++; series.draws++; }
+  if (p) {
+    series.youKills += p.kills;
+    if (w === p) series.youWins++;
+    {
+      const y = stats.you;
+      y.rounds++;
+      y.kills += p.kills;
+      if (!p.alive) y.deaths++;
+      if (w === p) { y.wins++; y.streak++; y.bestStreak = Math.max(y.bestStreak, y.streak); }
+      else y.streak = 0;
+    }
+  }
+  saveStats(stats);
+
+  if (p && w === p) { sfx.win(true); platform.happytime(); }
+  else if (!w) sfx.draw();
+  else sfx.win(false);
+  resultTimer = 0.8;
+}
+
+function showResult() {
+  if (!series) return;
+  const p = game.player;
+  const w = game.winner >= 0 ? game.tanks[game.winner] : null;
+  const banner = $('resultBanner');
+  banner.style.setProperty('--c', w ? w.model.color : '#5d6a8c');
+  const kicker = $('resultKicker');
+  kicker.className = 'result-kicker';
+  if (p && w === p) { kicker.textContent = 'Victory!'; kicker.classList.add('victory'); }
+  else if (p && w) { kicker.textContent = 'Defeated'; kicker.classList.add('defeat'); }
+  else kicker.textContent = `Round ${series.round} of ${ROUNDS_PER_SERIES}`;
+  $('resultTitle').textContent = w ? `${w.model.name} wins` : 'Draw';
+  $('resultSub').textContent = w
+    ? `${w.kills} kill${w.kills === 1 ? '' : 's'} · ${fmtTime(game.elapsed)}`
+    : game.timeLeft <= 0 ? "Time's up — more than one tank survived" : 'No tank survived';
+  $('btnNext').innerHTML = series.round >= ROUNDS_PER_SERIES ? 'Series Results <kbd>Enter</kbd>' : 'Next Round <kbd>Enter</kbd>';
+  $('ovResult').classList.remove('hidden');
+  resultVisible = true;
+}
+
+async function nextRound() {
+  if (!series || !resultVisible) return;
+  sfx.click();
+  resultVisible = false;
+  $('ovResult').classList.add('hidden');
+  if (series.round >= ROUNDS_PER_SERIES) { showSeriesResults(); return; }
+  series.round++;
+  await platform.midgameBreak();
+  newRound();
+}
+
+function showSeriesResults() {
+  if (!series) return;
+  const s = series;
+  const ranked = [...MODELS].sort((a, b) => s.wins[b.id] - s.wins[a.id]);
+  const top = s.wins[ranked[0].id];
+  const champs = ranked.filter((m) => s.wins[m.id] === top && top > 0);
+  const youChamp = !!s.player && champs.length === 1 && champs[0].id === s.player;
+  stats.series++;
+  if (youChamp) stats.seriesWon++;
+  saveStats(stats);
+  if (youChamp) sfx.win(true);
+  sfx.track('menu');
+
+  const body = document.createElement('div');
+  body.className = 'modal-b-inner';
+  const hero = youChamp ? 'Champion!' : champs.length === 1 ? `${champs[0].name} takes the series` : champs.length ? 'Shared crown' : 'No winner';
+  let rank = 0, prev = -1;
+  const rows = ranked.map((m, i) => {
+    if (s.wins[m.id] !== prev) { rank = i + 1; prev = s.wins[m.id]; }
+    const first = rank === 1 && top > 0;
+    return `<div class="pod-row ${first ? 'first' : ''} ${m.id === s.player ? 'you' : ''}">
+      <span class="pod-rank">${first ? ICONS.crown : `#${rank}`}</span>${tankIcon(m, 26)}
+      <span class="pod-name" style="color:${m.light}">${m.name}</span>
+      <span class="pod-wins">${s.wins[m.id]}<small>WINS</small></span></div>`;
+  }).join('');
+  body.innerHTML = `
+    <div class="series-hero ${youChamp ? 'win' : ''}">${hero}</div>
+    <div class="podium">${rows}</div>
+    <div class="series-you">You won <b>${s.youWins}</b> of ${ROUNDS_PER_SERIES} rounds · <b>${s.youKills}</b> kills · ${s.draws} draws</div>`;
+  openModal({
+    title: 'Series Complete',
+    body,
+    dismissable: false,
+    actions: [
+      { label: 'Play Again <kbd>Enter</kbd>', primary: true, onClick: (close) => { close(); series = newSeries(s.player); newRound(); } },
+      { label: 'Change Tank', cls: 'btn-secondary', onClick: (close) => { close(); openSelect(); } },
+    ],
+  });
+}
+
+function togglePause(force?: boolean) {
+  if (screen !== 'play' || modalStack.length) return;
+  const next = force ?? !paused;
+  if (next === paused) return;
+  if (next && !isLive()) return;
+  paused = next;
+  pausedByModal = false;
+  $('ovPause').classList.toggle('hidden', !paused);
+  if (paused) input.clear();
+  sfx.click();
+  updateTopbar();
+}
+
+// ───────────────────────── events from the simulation ─────────────────────────
+function processEvents(silent: boolean) {
+  const muteAll = silent || screen === 'select';
+  const pid = game.player?.id ?? -1;
+  for (const e of game.events) {
+    switch (e.type) {
+      case 'fire':
+        if (e.tank === pid) input.consumeFire();
+        if (!muteAll) sfx.fire(pan(e.x), e.tank === pid);
+        break;
+      case 'blocked':
+        if (e.tank === pid) { input.consumeFire(); if (!muteAll) sfx.blocked(); }
+        break;
+      case 'bounce':
+        if (!muteAll) sfx.bounce(pan(e.x));
+        break;
+      case 'fizzle':
+        if (!muteAll) sfx.fizzle(pan(e.x));
+        break;
+      case 'explode':
+        if (!muteAll) sfx.explode(pan(e.x), e.tank === pid);
+        break;
+      case 'powerup':
+        if (!muteAll) sfx.powerup(e.tank === pid);
+        {
+          const who = game.tanks[e.tank];
+          if (screen === 'play') toast(`${e.tank === pid ? 'You' : who.model.name} got ${POWERS[e.kind].name} — ${POWERS[e.kind].desc}`, e.tank === pid ? '#FFC93C' : who.model.light, POWERS[e.kind].color);
+        }
+        break;
+      case 'absorb':
+        if (!muteAll) sfx.absorb(pan(e.x));
+        break;
+      case 'pickupSpawn':
+        if (!muteAll) sfx.pickupSpawn(pan(e.x));
+        break;
+      case 'roundEnd':
+        handleRoundEnd(e.winner);
+        break;
+    }
+  }
+  game.events.length = 0;
+}
+
+// ───────────────────────── modals ─────────────────────────
+interface ModalAction { label: string; cls?: string; primary?: boolean; onClick: (close: () => void) => void }
+interface ModalOpts { title: string; body: HTMLElement; actions?: ModalAction[]; wide?: boolean; dismissable?: boolean; onClose?: () => void }
+const modalStack: { close: () => void; primary?: () => void; dismissable: boolean }[] = [];
+
+function openModal(o: ModalOpts): () => void {
+  if (screen === 'play' && isLive() && !paused) { paused = true; pausedByModal = true; input.clear(); }
+  const dismissable = o.dismissable ?? true;
+  const back = document.createElement('div');
+  back.className = 'modal-backdrop';
+  const m = document.createElement('div');
+  m.className = `modal ${o.wide ? 'modal-wide' : ''}`;
+  m.setAttribute('role', 'dialog');
+  const head = document.createElement('div');
+  head.className = 'modal-h';
+  head.innerHTML = `<h2>${o.title}</h2>`;
+  const b = document.createElement('div');
+  b.className = 'modal-b';
+  b.append(o.body);
+  m.append(head, b);
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    back.remove();
+    const i = modalStack.indexOf(entry);
+    if (i >= 0) modalStack.splice(i, 1);
+    rebind = null;
+    o.onClose?.();
+    if (!modalStack.length && pausedByModal) { paused = false; pausedByModal = false; }
+    updateTopbar();
+  };
+  if (dismissable) {
+    const x = document.createElement('button');
+    x.className = 'modal-x';
+    x.innerHTML = ICONS.close;
+    x.setAttribute('aria-label', 'Close');
+    x.onclick = () => { sfx.click(); close(); };
+    head.append(x);
+    back.addEventListener('pointerdown', (e) => { if (e.target === back) close(); });
+  }
+  const entry: { close: () => void; primary?: () => void; dismissable: boolean } = { close, dismissable };
+  if (o.actions?.length) {
+    const f = document.createElement('div');
+    f.className = 'modal-f';
+    for (const a of o.actions) {
+      const btn = document.createElement('button');
+      btn.className = `btn ${a.cls ?? ''}`;
+      btn.innerHTML = a.label;
+      btn.onclick = () => a.onClick(close);
+      if (a.primary) entry.primary = () => a.onClick(close);
+      f.append(btn);
+    }
+    m.append(f);
+  }
+  back.append(m);
+  $('modalRoot').append(back);
+  modalStack.push(entry);
+  return close;
+}
+
+function seg<T extends string>(opts: [T, string, string?][], value: T, onChange: (v: T) => void): HTMLElement {
+  const wrap = document.createElement('div');
+  wrap.className = 'seg';
+  for (const [v, label, sub] of opts) {
+    const b = document.createElement('button');
+    b.innerHTML = sub ? `${label}<small>${sub}</small>` : label;
+    b.classList.toggle('on', v === value);
+    b.onclick = () => {
+      sfx.click();
+      wrap.querySelectorAll('button').forEach((x) => x.classList.remove('on'));
+      b.classList.add('on');
+      onChange(v);
+    };
+    wrap.append(b);
+  }
+  return wrap;
+}
+
+function row(label: string, hint: string, ...controls: HTMLElement[]): HTMLElement {
+  const r = document.createElement('div');
+  r.className = 'set-row';
+  const l = document.createElement('label');
+  l.innerHTML = hint ? `${label}<small>${hint}</small>` : label;
+  const c = document.createElement('div');
+  c.className = 'keybind';
+  c.append(...controls);
+  r.append(l, c);
+  return r;
+}
+
+function hr() { const h = document.createElement('hr'); h.className = 'set-sep'; return h; }
+
+function button(label: string, cls: string, onClick: (b: HTMLButtonElement) => void): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.className = cls;
+  b.innerHTML = label;
+  b.onclick = () => { sfx.click(); onClick(b); };
+  return b;
+}
+
+function openSettings() {
+  sfx.click();
+  const body = document.createElement('div');
+  body.style.display = 'contents';
+  const keyBtns: HTMLButtonElement[] = [];
+  const refreshKeys = () => keyBtns.forEach((b, i) => {
+    b.classList.remove('listening');
+    b.innerHTML = `${keyLabel(settings.fireKeys[i])}<small>${i === 0 ? 'PRIMARY' : 'SECONDARY'}</small>`;
+  });
+  for (let i = 0; i < 2; i++) {
+    keyBtns.push(button('', 'key-btn', (b) => {
+      refreshKeys();
+      b.classList.add('listening');
+      b.innerHTML = `…<small>PRESS KEY</small>`;
+      rebind = { index: i, btn: b };
+    }));
+  }
+  refreshKeys();
+  rebindRefresh.fn = refreshKeys;
+
+  let confirmClear = false;
+  body.append(
+    row('Bullet speed', 'Applies from the next round',
+      seg<BulletSpeedKey>([['slow', 'Slow', '185'], ['fast', 'Fast', '275'], ['ultra', 'Ultra', '390']], settings.bulletSpeed, (v) => { settings.bulletSpeed = v; saveSettings(settings); renderSelectInfo(); })),
+    row('Bot difficulty', 'Applies from the next round',
+      seg<Difficulty>([['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], settings.difficulty, (v) => { settings.difficulty = v; saveSettings(settings); updateTopbar(); renderSelectInfo(); })),
+    row('Movement', 'Direct: drive where you press · Classic: W/S drive, A/D rotate',
+      seg<MoveMode>([['direct', 'Direct'], ['classic', 'Classic']], settings.moveMode, (v) => setMoveMode(v))),
+    hr(),
+    row('Fire keys', 'Click a key, then press the new key',
+      keyBtns[0], keyBtns[1],
+      button('Reset', 'btn btn-ghost btn-sm', () => { settings.fireKeys = [...DEFAULT_FIRE_KEYS]; input.fireKeys = settings.fireKeys; saveSettings(settings); refreshKeys(); updatePadHint(); })),
+    hr(),
+    (() => {
+      const slider = (value: number, onInput: (v: number) => void) => {
+        const r = document.createElement('input');
+        r.type = 'range'; r.min = '0'; r.max = '1'; r.step = '0.05'; r.value = String(value); r.className = 'vol';
+        r.oninput = () => onInput(Number(r.value));
+        return r;
+      };
+      const sfxVol = slider(settings.volume, (v) => { settings.volume = v; sfx.setVolume(v); saveSettings(settings); });
+      sfxVol.onchange = () => { sfx.unlock(); sfx.fire(0, true); };
+      const musicVol = slider(settings.musicVolume, (v) => { settings.musicVolume = v; sfx.setMusicVolume(v); saveSettings(settings); });
+      const frag = document.createElement('div');
+      frag.style.display = 'contents';
+      frag.append(
+        row('Sound', 'Master switch for all audio',
+          seg<'on' | 'off'>([['on', 'On'], ['off', 'Off']], settings.muted ? 'off' : 'on', (v) => setMuted(v === 'off'))),
+        row('Music', 'Menu theme & battle theme',
+          seg<'on' | 'off'>([['on', 'On'], ['off', 'Off']], settings.musicOn ? 'on' : 'off', (v) => { settings.musicOn = v === 'on'; sfx.unlock(); sfx.setMusicOn(settings.musicOn); saveSettings(settings); }), musicVol),
+        row('Effects', 'Shots, explosions, victory jingles', sfxVol),
+      );
+      return frag;
+    })(),
+    hr(),
+    row('Data', 'Stored only in this browser',
+      button('Reset series', 'btn btn-secondary btn-sm', () => {
+        if (!series) { toast('Start a series first'); return; }
+        series.wins = zeroWins(); series.round = 1; series.draws = 0; series.youWins = 0; series.youKills = 0;
+        toast('Series score reset');
+        closeSettings();
+        newRound();
+      }),
+      button('Clear records', 'btn btn-danger btn-sm', (b) => {
+        if (!confirmClear) { confirmClear = true; b.textContent = 'Confirm?'; return; }
+        stats = defaultStats(); saveStats(stats); renderCards(); toast('All records cleared');
+        b.textContent = 'Cleared';
+      })),
+  );
+  const closeSettings = openModal({ title: 'Settings', body, wide: true });
+}
+const rebindRefresh: { fn: () => void } = { fn: () => {} };
+
+function openRecords() {
+  sfx.click();
+  const y = stats.you;
+  const body = document.createElement('div');
+  body.style.display = 'contents';
+  const max = Math.max(1, ...MODELS.map((m) => stats.modelWins[m.id]));
+  const rate = y.rounds ? Math.round((y.wins / y.rounds) * 100) : 0;
+  body.innerHTML = `
+    <div class="sec-title">Your record</div>
+    <div class="rec-grid">
+      <div class="rec"><b>${y.rounds}</b><span>Rounds</span></div>
+      <div class="rec"><b>${y.wins}</b><span>Wins</span></div>
+      <div class="rec"><b>${rate}%</b><span>Win rate</span></div>
+      <div class="rec"><b>${y.kills}</b><span>Kills</span></div>
+      <div class="rec"><b>${y.bestStreak}</b><span>Best streak</span></div>
+      <div class="rec"><b>${stats.seriesWon}/${stats.series}</b><span>Series won</span></div>
+    </div>
+    <div class="sec-title">All-time wins by tank</div>
+    <div class="bars">${MODELS.map((m) => `
+      <div class="bar-row">${tankIcon(m, 24)}<span class="bn" style="color:${m.light}">${m.name}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${(stats.modelWins[m.id] / max) * 100}%;background:${m.color}"></div></div>
+        <span class="bv">${stats.modelWins[m.id]}</span></div>`).join('')}
+    </div>
+    <div class="series-you">${stats.rounds} rounds played · ${stats.draws} draws · saved in this browser</div>`;
+  openModal({ title: 'Records', body });
+}
+
+// ───────────────────────── top bar / settings actions ─────────────────────────
+function setMoveMode(v: MoveMode) {
+  settings.moveMode = v;
+  saveSettings(settings);
+  updateTopbar();
+  updatePadHint();
+}
+
+function setMuted(m: boolean) {
+  settings.muted = m;
+  sfx.setMuted(m);
+  saveSettings(settings);
+  updateTopbar();
+}
+
+function updateTopbar() {
+  const inPlay = screen === 'play';
+  $('btnMove').innerHTML = `Move: <b>${settings.moveMode === 'direct' ? 'Direct' : 'Classic'}</b>`;
+  $('btnSound').innerHTML = settings.muted ? ICONS.soundOff : ICONS.soundOn;
+  $('btnPause').innerHTML = paused ? ICONS.play : ICONS.pause;
+  $('btnPause').classList.toggle('hidden', !inPlay);
+  $('btnRecords').innerHTML = ICONS.trophy;
+  $('btnShare').innerHTML = ICONS.share;
+  $('btnSettings').innerHTML = ICONS.gear;
+  setText($('roundLabel'), inPlay && series ? `ROUND ${series.round} / ${ROUNDS_PER_SERIES}` : 'TANK SELECT');
+}
+
+function updatePadHint() {
+  const [a, b] = settings.fireKeys.map(keyLabel);
+  $('padHint').innerHTML = `${a} / ${b} to fire<br>${settings.moveMode === 'direct' ? 'Direct' : 'Classic'} move`;
+}
+
+// ───────────────────────── select screen ─────────────────────────
+function renderCards() {
+  $('cards').innerHTML = MODELS.map((m, i) => `
+    <button class="card ${i === selIndex ? 'sel' : ''}" style="--c:${m.color}" data-i="${i}">
+      <span class="card-top">${tankIcon(m, 56)}</span><span class="card-ribbon">SELECTED</span>
+      <span class="card-name">${m.name}</span><span class="card-tag">${m.tag}</span>
+      <span class="card-desc">${m.desc}</span>
+      <span class="card-wins">All-time wins <b>${stats.modelWins[m.id]}</b></span>
+    </button>`).join('');
+  renderSelectInfo();
+}
+
+function selectCard(i: number) {
+  selIndex = (i + MODELS.length) % MODELS.length;
+  document.querySelectorAll<HTMLElement>('#cards .card').forEach((c, j) => c.classList.toggle('sel', j === selIndex));
+  sfx.click();
+}
+
+function renderSelectInfo() {
+  $('selectDiff').innerHTML = `Bots <b>${settings.difficulty}</b> · Bullets <b>${settings.bulletSpeed}</b> · ${ROUNDS_PER_SERIES}-round series`;
+}
+
+// ───────────────────────── HUD ─────────────────────────
+function renderTankList() {
+  $('tankList').innerHTML = game.tanks.map((t) => `
+    <li class="${t.isPlayer ? 'you' : ''}">${tankIcon(t.model, 22)}
+      <span class="tl-name" style="color:${t.model.light}">${t.model.name}</span>
+      <span class="tl-k">K0</span><span class="tl-status">ALIVE</span></li>`).join('');
+}
+
+function renderScorebar() {
+  $('scorebar').innerHTML = MODELS.map((m) => `
+    <div class="sb-slot" data-id="${m.id}" style="--c:${m.color}" title="Series wins">${tankIcon(m, 22)}<span class="sb-name" style="color:${m.light}">${m.name}</span><span class="sb-num">0</span></div>`).join('');
+}
+
+function hud() {
+  const p = game.player;
+  const live = game.phase === 'playing' || game.phase === 'ending';
+  const tl = fmtTime(game.timeLeft);
+  const tEl = $('timeLeft');
+  setText(tEl, tl);
+  tEl.classList.toggle('low', live && game.timeLeft < 10);
+  setText($('miniTime'), tl);
+
+
+  const lis = $('tankList').children;
+  game.tanks.forEach((t, i) => {
+    const li = lis[i] as HTMLElement | undefined;
+    if (!li) return;
+    const win = game.phase === 'over' && game.winner === t.id;
+    li.classList.toggle('out', !t.alive);
+    li.classList.toggle('win', win);
+    setText(li.querySelector('.tl-k') as HTMLElement, `K${t.kills}`);
+    const fx = t.berserk ? 'berserk' : t.phase ? 'phase' : t.stealth ? 'stealth' : null;
+    const st = li.querySelector('.tl-status') as HTMLElement;
+    setText(st, win ? 'WIN' : !t.alive ? 'OUT' : fx ? POWERS[fx].name : 'ALIVE');
+    st.style.color = t.alive && fx && !win ? POWERS[fx].color : '';
+  });
+
+  const wins = series ? series.wins : stats.modelWins;
+  const top = Math.max(...MODELS.map((m) => wins[m.id]));
+  document.querySelectorAll<HTMLElement>('#scorebar .sb-slot').forEach((el) => {
+    const id = el.dataset.id as ModelId;
+    const t = game.tanks.find((x) => x.model.id === id);
+    el.classList.toggle('out', !!t && !t.alive);
+    el.classList.toggle('you', series?.player === id);
+    el.classList.toggle('lead', top > 0 && wins[id] === top);
+    setText(el.querySelector('.sb-num') as HTMLElement, String(wins[id]));
+  });
+
+  // spectate bar
+  const bar = $('spectateBar');
+  const showBar = screen === 'play' && live && !skipping && !paused && (!p || !p.alive);
+  bar.classList.toggle('hidden', !showBar);
+  if (showBar) {
+    let html = 'Watching 4 AIs';
+    if (p) {
+      const k = game.tanks[p.killedBy];
+      html = k ? `Destroyed by <b style="color:${k.model.light}">${k.model.name}</b>` : 'You were destroyed';
+    }
+    const st = $('spectateText');
+    if (st.innerHTML !== html) st.innerHTML = html;
+  }
+
+  // virtual pad highlight
+  const map: Record<string, boolean> = { ArrowUp: input.up, ArrowDown: input.downK, ArrowLeft: input.left, ArrowRight: input.right };
+  document.querySelectorAll<HTMLElement>('.pad-key').forEach((k) => k.classList.toggle('on', !!map[k.dataset.codes!]));
+  $('padFire').classList.toggle('on', input.fireHeld || padFireDown);
+}
+
+function setSpeedButtons(v: number) {
+  speedMult = v;
+  document.querySelectorAll<HTMLElement>('#speedBtns button').forEach((b) => b.classList.toggle('on', Number(b.dataset.speed) === v));
+}
+
+// ───────────────────────── layout ─────────────────────────
+function layout() {
+  const wrap = $('arenaWrap');
+  const app = $('app');
+  const cs = getComputedStyle(app);
+  const side = parseFloat(cs.getPropertyValue('--sw')) || 0;
+  const gap = parseFloat(cs.getPropertyValue('--gap')) || 0;
+  const inner = app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const aw = inner - side - gap - 18, ah = wrap.clientHeight - 18;
+  const cssW = Math.max(200, Math.floor(Math.min(aw, (ah * W) / 600)));
+  app.style.setProperty('--aw', `${cssW + 18}px`);
+  renderer.resize(cssW);
+  $('arenaFrame').style.setProperty('--fw', `${cssW + 18}px`);
+  $('scorebar').classList.toggle('narrow', cssW < 900);
+  // Shell width = arena frame + gap + side panel; the How-to / Comments section inherits it.
+  document.documentElement.style.setProperty('--shell-w', `${cssW + 18 + gap + side}px`);
+}
+new ResizeObserver(layout).observe($('arenaWrap'));
+new ResizeObserver(layout).observe($('app'));
+window.addEventListener('resize', layout);
+
+// ───────────────────────── input wiring ─────────────────────────
+let padFireDown = false;
+document.querySelectorAll<HTMLElement>('.pad-key').forEach((k) => {
+  const code = k.dataset.codes!;
+  k.addEventListener('pointerdown', (e) => { e.preventDefault(); k.setPointerCapture(e.pointerId); input.virtual.add(code); });
+  const up = () => input.virtual.delete(code);
+  k.addEventListener('pointerup', up);
+  k.addEventListener('pointercancel', up);
+  k.addEventListener('lostpointercapture', up);
+});
+$('padFire').addEventListener('pointerdown', (e) => { e.preventDefault(); input.queueFire(); padFireDown = true; });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('padFire').addEventListener(ev, () => (padFireDown = false));
+
+// touch joystick
+const joy = $('joy'), knob = $('joyKnob');
+function joyMove(e: PointerEvent) {
+  const r = joy.getBoundingClientRect();
+  const rad = r.width / 2;
+  let dx = (e.clientX - (r.left + rad)) / rad, dy = (e.clientY - (r.top + rad)) / rad;
+  const m = Math.hypot(dx, dy);
+  if (m > 1) { dx /= m; dy /= m; }
+  input.joyX = dx; input.joyY = dy; input.joyActive = true;
+  knob.style.transform = `translate(${dx * rad * 0.55}px, ${dy * rad * 0.55}px)`;
+}
+function joyEnd() { input.joyActive = false; input.joyX = input.joyY = 0; knob.style.transform = ''; }
+joy.addEventListener('pointerdown', (e) => { e.preventDefault(); joy.setPointerCapture(e.pointerId); sfx.unlock(); joyMove(e); });
+joy.addEventListener('pointermove', (e) => { if (input.joyActive) joyMove(e); });
+joy.addEventListener('pointerup', joyEnd);
+joy.addEventListener('pointercancel', joyEnd);
+const tf = $('touchFire');
+tf.addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); input.queueFire(); tf.classList.add('on'); });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) tf.addEventListener(ev, () => tf.classList.remove('on'));
+
+// buttons
+$('btnNext').onclick = () => void nextRound();
+$('btnResume').onclick = () => togglePause(false);
+$('btnPauseSettings').onclick = () => openSettings();
+$('btnQuit').onclick = () => { paused = false; openSelect(); };
+$('btnSkip').onclick = () => { sfx.click(); skipping = true; };
+document.querySelectorAll<HTMLElement>('#speedBtns button').forEach((b) => (b.onclick = () => { sfx.click(); setSpeedButtons(Number(b.dataset.speed)); }));
+$('btnMove').onclick = () => { sfx.click(); setMoveMode(settings.moveMode === 'direct' ? 'classic' : 'direct'); toast(settings.moveMode === 'direct' ? 'Direct move: tank drives the way you press' : 'Classic move: W/S drive · A/D rotate'); };
+$('btnSound').onclick = () => { sfx.unlock(); setMuted(!settings.muted); sfx.click(); };
+$('btnPause').onclick = () => togglePause();
+$('btnSettings').onclick = () => openSettings();
+$('btnRecords').onclick = () => openRecords();
+$('btnShare').onclick = () => openShare();
+$('btnHome').onclick = () => { if (screen === 'play') { sfx.click(); openSelect(); } };
+$('btnDeploy').onclick = () => deploy(MODELS[selIndex].id);
+$('btnSelRecords').onclick = () => openRecords();
+$('btnSelSettings').onclick = () => openSettings();
+$('cards').addEventListener('click', (e) => {
+  const c = (e.target as HTMLElement).closest<HTMLElement>('.card');
+  if (c) selectCard(Number(c.dataset.i));
+});
+$('cards').addEventListener('dblclick', (e) => {
+  const c = (e.target as HTMLElement).closest<HTMLElement>('.card');
+  if (c) deploy(MODELS[Number(c.dataset.i)].id);
+});
+// keep keyboard focus off buttons so Enter/Space stay game keys
+document.addEventListener('click', (e) => {
+  const b = (e.target as HTMLElement).closest('button');
+  if (b && !b.closest('#below')) b.blur();
+});
+window.addEventListener('pointerdown', () => sfx.unlock(), { once: true });
+
+window.addEventListener('keydown', (e) => {
+  sfx.unlock();
+  if (rebind) {
+    e.preventDefault();
+    const { index } = rebind;
+    if (e.code === 'Escape') { rebind = null; rebindRefresh.fn(); return; }
+    if (MOVE_CODES.has(e.code) || ['Enter', 'Space', 'Escape', 'Tab'].includes(e.code)) { toast('That key is reserved for movement/menus'); return; }
+    const other = settings.fireKeys[1 - index];
+    if (other === e.code) settings.fireKeys[1 - index] = settings.fireKeys[index];
+    settings.fireKeys[index] = e.code;
+    input.fireKeys = settings.fireKeys;
+    saveSettings(settings);
+    rebind = null;
+    rebindRefresh.fn();
+    updatePadHint();
+    return;
+  }
+  if (isFormTarget(e.target)) return;
+  if ((e.target as HTMLElement).closest?.('#below')) return;
+  if (modalStack.length) {
+    const top = modalStack[modalStack.length - 1];
+    if (e.code === 'Escape' && top.dismissable) top.close();
+    else if (e.code === 'Enter' && top.primary) { e.preventDefault(); top.primary(); }
+    return;
+  }
+  if (screen === 'select') {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') selectCard(selIndex - 1);
+    else if (e.code === 'ArrowRight' || e.code === 'KeyD') selectCard(selIndex + 1);
+    else if (e.code === 'Enter') { e.preventDefault(); deploy(MODELS[selIndex].id); }
+    return;
+  }
+  if (e.code === 'Enter') {
+    e.preventDefault();
+    if (paused) return;
+    if (game.phase === 'preview') startRound();
+    else if (resultVisible) void nextRound();
+  } else if (e.code === 'Space') {
+    e.preventDefault();
+    togglePause();
+  } else if (e.code === 'Escape') {
+    togglePause();
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && screen === 'play' && isLive() && !paused && !modalStack.length) togglePause(true);
+  sfx.setHidden(document.hidden);
+});
+
+// ───────────────────────── main loop ─────────────────────────
+let last = performance.now();
+let acc = 0;
+function frame(now: number) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (!paused) {
+    if (skipping && screen === 'play') {
+      const t0 = performance.now();
+      while (game.phase !== 'over' && performance.now() - t0 < 10) {
+        game.step(DT, EMPTY_INPUT);
+        processEvents(true);
+      }
+      acc = 0;
+    } else {
+      acc += dt * speedMult;
+      const pin = screen === 'play' ? input.read(settings.moveMode) : EMPTY_INPUT;
+      let n = 0;
+      while (acc >= DT && n < 12) {
+        game.step(DT, pin);
+        processEvents(false);
+        acc -= DT;
+        n++;
+      }
+      if (n >= 12) acc = 0;
+    }
+    // countdown beeps
+    if (screen === 'play') {
+      if (game.phase === 'countdown') {
+        const c = Math.max(1, Math.ceil(game.countdownT / (COUNTDOWN / 3)));
+        if (c !== lastCount) { sfx.beep(false); lastCount = c; }
+      } else if (game.phase === 'playing' && lastCount > 0 && lastCount < 99) {
+        sfx.beep(true);
+        lastCount = 0;
+      }
+    }
+    if (resultTimer > 0) { resultTimer -= dt; if (resultTimer <= 0) showResult(); }
+    if (attractTimer > 0) { attractTimer -= dt; if (attractTimer <= 0 && screen === 'select') makeGame(null, true); }
+  }
+  sfx.duck(paused);
+  renderer.draw(game, { playerId: game.player?.id ?? -1, time: now / 1000 });
+  hud();
+  requestAnimationFrame(frame);
+}
+
+// ───────────────────────── share ─────────────────────────
+function openShare() {
+  sfx.click();
+  const s = series;
+  const data: ShareData = {
+    series: s ? { player: s.player, round: s.round, done: s.done, wins: s.wins, youWins: s.youWins, youKills: s.youKills, seed: s.seed } : null,
+    stats,
+    favourite: MODELS.find((m) => m.id === settings.lastModel) ?? MODELS[0],
+  };
+  const link = challengeUrl(s ? s.seed : null);
+  const text = shareText(data);
+  const body = document.createElement('div');
+  body.className = 'share';
+  const canvas = document.createElement('canvas');
+  canvas.className = 'share-card';
+  drawCard(canvas, data);
+  void document.fonts?.ready.then(() => drawCard(canvas, data)); // redraw once fonts are certainly in
+  const msg = document.createElement('p');
+  msg.className = 'share-msg';
+  msg.textContent = text;
+  const linkRow = document.createElement('div');
+  linkRow.className = 'share-link';
+  const input = document.createElement('input');
+  input.className = 'g-input';
+  input.readOnly = true;
+  input.value = link;
+  const copy = button('Copy link', 'btn btn-sm', async () => {
+    try { await navigator.clipboard.writeText(`${text} ${link}`); toast('Link copied — paste it anywhere'); }
+    catch { input.select(); document.execCommand('copy'); toast('Link copied'); }
+  });
+  linkRow.append(input, copy);
+  const hint = document.createElement('p');
+  hint.className = 'share-hint';
+  hint.textContent = s
+    ? 'Challenge link: friends who open it play the same 10 maps and spawns as your series.'
+    : 'Start a series to get a challenge link with your exact maps.';
+  const socials = document.createElement('div');
+  socials.className = 'share-socials';
+  for (const sc of SOCIAL) {
+    const a = document.createElement('a');
+    a.className = `soc soc-${sc.id}`;
+    a.href = sc.url(text, link);
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = sc.label;
+    socials.append(a);
+  }
+  body.append(canvas, msg, linkRow, hint, socials);
+
+  const actions = [
+    { label: 'Download image', cls: 'btn-secondary', onClick: async () => {
+      const blob = await cardBlob(canvas);
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ai-tank-arena.png';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    } },
+  ];
+  if (typeof navigator.share === 'function') {
+    actions.unshift({ label: 'Share…', cls: '', onClick: async () => {
+      const blob = await cardBlob(canvas);
+      const file = blob ? new File([blob], 'ai-tank-arena.png', { type: 'image/png' }) : null;
+      try {
+        if (file && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text, url: link });
+        else await navigator.share({ text, url: link });
+      } catch { /* user cancelled */ }
+    } });
+  }
+  openModal({ title: 'Share', body, wide: true, actions });
+}
+
+// ───────────────────────── boot ─────────────────────────
+// Reveal the page only once styles are applied and the game fonts are ready (max 1.5 s wait).
+void Promise.race([document.fonts?.ready ?? Promise.resolve(), new Promise((r) => setTimeout(r, 1500))]).then(() => {
+  requestAnimationFrame(() => document.documentElement.classList.add('ready'));
+});
+renderScorebar();
+updatePadHint();
+if (IS_PORTAL) { $('commentsPanel').remove(); $('footLinks').remove(); $('btnShare').remove(); }
+else mountComments($('commentsPanel'), new LocalCommentStore());
+openSelect();
+if (challengeSeed !== null) toast('Challenge accepted! Your next series uses your friend\'s 10 maps.');
+layout();
+requestAnimationFrame(frame);

@@ -1,0 +1,30 @@
+/* Static info pages (privacy / terms / contact) — same game look as the main app. */
+body { opacity: 1; }
+.page-wrap { width: min(860px, 100%); margin: 0 auto; padding: 18px 16px 40px; display: flex; flex-direction: column; gap: 18px; }
+.page-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.page-top a { text-decoration: none; color: inherit; }
+.page-doc { padding: 22px 26px 26px; }
+.page-doc h1 {
+  margin: 0 0 4px;
+  font-family: var(--display); font-weight: 400; font-size: 34px; letter-spacing: 0.05em; text-transform: uppercase;
+  text-shadow: 0 3px 0 #000;
+}
+.page-doc .updated { color: var(--muted); font-size: 14px; letter-spacing: 0.08em; margin: 0 0 18px; }
+.page-doc h2 {
+  margin: 22px 0 6px; padding-left: 10px; border-left: 4px solid var(--accent);
+  font-family: var(--display); font-weight: 400; font-size: 17px; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.page-doc p, .page-doc li { color: #c9d2e6; font-size: 16px; line-height: 1.55; font-weight: 500; }
+.page-doc ul { padding-left: 20px; margin: 6px 0; }
+.page-doc a { color: var(--accent); }
+.page-doc a.btn { color: var(--bt); text-transform: none; letter-spacing: 0.03em; }
+.page-doc code { background: #0d1324; border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; font-size: 14px; }
+.contact-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 12px; }
+.contact-card { padding: 14px 16px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 2px solid var(--line); }
+.contact-card h3 { margin: 0 0 4px; font-family: var(--display); font-weight: 400; font-size: 16px; color: var(--accent); letter-spacing: 0.06em; }
+.contact-card p { margin: 0; font-size: 15px; }
+.mail-btn { margin-top: 8px; text-decoration: none; }
+.foot-links { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin-bottom: 6px; }
+.foot-links a { color: var(--muted); text-decoration: none; font-weight: 700; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; }
+.foot-links a:hover { color: var(--accent); }
+@media (max-width: 600px) { .contact-grid { grid-template-columns: 1fr; } .page-doc { padding: 18px; } }

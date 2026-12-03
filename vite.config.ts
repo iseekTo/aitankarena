@@ -1,0 +1,60 @@
+import { defineConfig, loadEnv, type Plugin } from 'vite';
+
+/**
+ * Injects site analytics into every HTML page of the self-hosted build.
+ * Skipped for the CrazyGames build (`--mode crazygames`) — portals don't allow third-party trackers.
+ *
+ *  - pvuv.ai     : always on for the website build
+ *  - Google Analytics 4 : set VITE_GA_ID=G-XXXXXXXXXX in `.env` (or the host's env vars) to enable
+ */
+function analytics(mode: string, env: Record<string, string>): Plugin {
+  return {
+    name: 'site-analytics',
+    apply: 'build', // not in `npm run dev`, so local testing doesn't pollute the stats
+    transformIndexHtml() {
+      if (mode === 'crazygames') return [];
+      const tags = [
+        // pvuv.ai — page views / unique visitors
+        {
+          tag: 'script',
+          attrs: { defer: true, src: 'https://www.pvuv.ai/f.js', 'data-site': 'KeH3zZ5H', 'data-api': 'https://in.pvuv.ai' },
+          injectTo: 'head' as const,
+        },
+      ];
+      const ga = env.VITE_GA_ID?.trim();
+      if (ga && /^G-[A-Z0-9]+$/i.test(ga)) {
+        // Google Analytics 4 (gtag.js)
+        tags.push(
+          { tag: 'script', attrs: { async: true, src: `https://www.googletagmanager.com/gtag/js?id=${ga}` } as never, injectTo: 'head' },
+          {
+            tag: 'script',
+            children: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${ga}');`,
+            injectTo: 'head',
+          } as never,
+        );
+      }
+      return tags;
+    },
+  };
+}
+
+// Relative base so the build works on aitankarena.com and inside portal iframes (CrazyGames etc.)
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  return {
+    base: './',
+    plugins: [analytics(mode, env)],
+    build: {
+      target: 'es2020',
+      assetsInlineLimit: 0,
+      rollupOptions: {
+        input: {
+          main: 'index.html',
+          privacy: 'privacy.html',
+          terms: 'terms.html',
+          contact: 'contact.html',
+        },
+      },
+    },
+  };
+});

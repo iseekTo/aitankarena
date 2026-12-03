@@ -1,0 +1,162 @@
+// Share: result card image + challenge link + ready-made invite text.
+import { MODELS, ROUNDS_PER_SERIES, type ModelDef, type ModelId } from './config';
+import type { Tank } from './game';
+import { drawTank, roundRect } from './render';
+import type { Stats } from './storage';
+
+export const SITE_URL = 'https://aitankarena.com/';
+export const CARD_W = 1200;
+export const CARD_H = 630; // Open Graph ratio — previews nicely on X / Facebook / Discord
+
+export interface ShareSeries {
+  player: ModelId;
+  round: number; // current round number (1-based)
+  done: number; // rounds finished
+  wins: Record<ModelId, number>;
+  youWins: number;
+  youKills: number;
+  seed: number;
+}
+
+export interface ShareData {
+  series: ShareSeries | null;
+  stats: Stats;
+  favourite: ModelDef; // last picked / current tank
+}
+
+export function challengeUrl(seed: number | null): string {
+  return seed === null ? SITE_URL : `${SITE_URL}?challenge=${seed.toString(36)}`;
+}
+
+/** Read `?challenge=` from the current URL (base-36 seed), or null. */
+export function readChallengeSeed(): number | null {
+  const raw = new URLSearchParams(location.search).get('challenge');
+  if (!raw || !/^[0-9a-z]{1,8}$/i.test(raw)) return null;
+  const n = parseInt(raw, 36);
+  return Number.isFinite(n) ? n >>> 0 : null;
+}
+
+export function shareText(d: ShareData): string {
+  const s = d.series;
+  if (s && s.done > 0 && s.youWins === 0) {
+    return `These AI tanks are brutal 💥 I'm playing ${MODELS.find((m) => m.id === s.player)!.name} in AI Tank Arena — can you win a round on my maps?`;
+  }
+  if (s && s.done > 0) {
+    return `I won ${s.youWins}/${s.done} rounds as ${MODELS.find((m) => m.id === s.player)!.name} in AI Tank Arena 💥 Same maps, can you beat me?`;
+  }
+  const y = d.stats.you;
+  if (y.rounds > 0) {
+    const rate = Math.round((y.wins / y.rounds) * 100);
+    return `${rate}% win rate, ${y.kills} kills in AI Tank Arena 💥 Can you beat GPT, Claude, DeepSeek, Gemini & Grok?`;
+  }
+  return 'AI Tank Arena — 5 AI tanks, ricochet bullets, one hit kills. Can you be the last tank standing? 💥';
+}
+
+/** Draws the share card. */
+export function drawCard(canvas: HTMLCanvasElement, d: ShareData) {
+  canvas.width = CARD_W;
+  canvas.height = CARD_H;
+  const ctx = canvas.getContext('2d')!;
+  const m = d.series ? MODELS.find((x) => x.id === d.series!.player)! : d.favourite;
+
+  // background
+  const bg = ctx.createLinearGradient(0, 0, 0, CARD_H);
+  bg.addColorStop(0, '#1b2750');
+  bg.addColorStop(1, '#0b1020');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, CARD_W, CARD_H);
+  ctx.strokeStyle = 'rgba(255,255,255,0.025)';
+  ctx.lineWidth = 2;
+  for (let x = -CARD_H; x < CARD_W; x += 16) { ctx.beginPath(); ctx.moveTo(x, CARD_H); ctx.lineTo(x + CARD_H, 0); ctx.stroke(); }
+  const glow = ctx.createRadialGradient(330, 360, 20, 330, 360, 330);
+  glow.addColorStop(0, hexA(m.color, 0.55));
+  glow.addColorStop(1, hexA(m.color, 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, CARD_W, CARD_H);
+
+  // logo
+  ctx.save();
+  ctx.translate(60, 52);
+  ctx.rotate(-0.07);
+  ctx.fillStyle = '#9a6b00';
+  roundRect(ctx, 0, 6, 74, 54, 10); ctx.fill();
+  ctx.fillStyle = '#ffc93c';
+  roundRect(ctx, 0, 0, 74, 54, 10); ctx.fill();
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#2a1a00';
+  ctx.font = '38px "Russo One", Impact, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('AI', 37, 29);
+  ctx.restore();
+  text(ctx, 'TANK ARENA', 150, 92, 46, '#ffffff', 'left', 6);
+
+  // hero tank
+  ctx.save();
+  ctx.translate(330, 370);
+  ctx.scale(7.2, 7.2);
+  const fake = { x: 0, y: 0, angle: -Math.PI / 2 - 0.35, model: m, tread: 0, recoil: 0 } as unknown as Tank;
+  drawTank(ctx, fake, false);
+  ctx.restore();
+  text(ctx, m.name, 330, 560, 44, m.light, 'center', 5);
+
+  // right column: headline + stats
+  const x0 = 620;
+  const s = d.series;
+  let kicker: string, headline: string, stats: [string, string][];
+  if (s && s.done > 0) {
+    const finished = s.done >= ROUNDS_PER_SERIES;
+    kicker = finished ? 'SERIES COMPLETE' : `SERIES · ROUND ${s.done} / ${ROUNDS_PER_SERIES}`;
+    headline = `${s.youWins} WIN${s.youWins === 1 ? '' : 'S'}`;
+    const best = Math.max(...MODELS.map((x) => s.wins[x.id]));
+    const champ = finished && s.youWins === best && MODELS.filter((x) => s.wins[x.id] === best).length === 1;
+    stats = [['Kills', String(s.youKills)], ['Rounds', `${s.done}`], [champ ? 'Champion' : 'Bot wins', champ ? '★' : String(s.done - s.youWins)]];
+  } else {
+    const y = d.stats.you;
+    kicker = 'MY RECORD';
+    headline = y.rounds ? `${Math.round((y.wins / y.rounds) * 100)}% WINS` : 'READY TO ROLL';
+    stats = [['Kills', String(y.kills)], ['Rounds', String(y.rounds)], ['Best streak', String(y.bestStreak)]];
+  }
+  text(ctx, kicker, x0, 200, 24, '#ffc93c', 'left', 0, '700 24px Rajdhani, sans-serif', 4);
+  text(ctx, headline, x0, 290, 86, '#ffffff', 'left', 8);
+  stats.forEach(([label, value], i) => {
+    const bx = x0 + i * 182, by = 330;
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    roundRect(ctx, bx, by, 166, 112, 16); ctx.fill();
+    ctx.strokeStyle = '#2b3759'; ctx.lineWidth = 3; ctx.stroke();
+    text(ctx, value, bx + 83, by + 64, 46, '#ffc93c', 'center', 4);
+    text(ctx, label.toUpperCase(), bx + 83, by + 96, 18, '#8d9abb', 'center', 0, '700 18px Rajdhani, sans-serif', 2);
+  });
+  text(ctx, 'Can you beat the bots?', x0, 520, 34, '#e8edf8', 'left', 4);
+  text(ctx, 'aitankarena.com', x0, 566, 26, '#ffc93c', 'left', 0, '700 28px Rajdhani, sans-serif', 1);
+}
+
+function text(
+  ctx: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, color: string,
+  align: CanvasTextAlign, shadow = 0, font = `${size}px "Russo One", Impact, sans-serif`, spacing = 0,
+) {
+  ctx.save();
+  ctx.font = font;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'alphabetic';
+  if ('letterSpacing' in ctx && spacing) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${spacing}px`;
+  if (shadow) { ctx.fillStyle = '#000'; ctx.fillText(s, x, y + shadow); }
+  ctx.fillStyle = color;
+  ctx.fillText(s, x, y);
+  ctx.restore();
+}
+
+function hexA(hex: string, a: number) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+export function cardBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
+  return new Promise((r) => canvas.toBlob((b) => r(b), 'image/png'));
+}
+
+export const SOCIAL: { id: string; label: string; url: (text: string, link: string) => string }[] = [
+  { id: 'x', label: 'X', url: (t, l) => `https://twitter.com/intent/tweet?text=${encodeURIComponent(t)}&url=${encodeURIComponent(l)}` },
+  { id: 'reddit', label: 'Reddit', url: (t, l) => `https://www.reddit.com/submit?url=${encodeURIComponent(l)}&title=${encodeURIComponent(t)}` },
+  { id: 'whatsapp', label: 'WhatsApp', url: (t, l) => `https://wa.me/?text=${encodeURIComponent(`${t} ${l}`)}` },
+  { id: 'facebook', label: 'Facebook', url: (_t, l) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(l)}` },
+];

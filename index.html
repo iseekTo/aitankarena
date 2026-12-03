@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>AI Tank Arena — GPT vs Claude vs DeepSeek vs Gemini vs Grok Ricochet Tank Battle</title>
+    <meta name="description" content="Pick your AI tank and battle GPT, Claude, DeepSeek, Gemini and Grok bots in a ricochet maze. One hit, one kill — last tank standing wins. Free browser game, no download." />
+    <meta name="theme-color" content="#0b1020" />
+    <link rel="canonical" href="https://aitankarena.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="AI Tank Arena — 5 AIs. 1 arena. Last tank standing." />
+    <meta property="og:description" content="Ricochet tank battle against GPT, Claude, DeepSeek, Gemini and Grok bots. Free in your browser." />
+    <meta property="og:url" content="https://aitankarena.com/" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Russo+One&display=swap" rel="stylesheet" />
+    <!-- Critical: paint the dark game background immediately and keep the UI hidden
+         until the stylesheet + fonts are in, so a refresh never flashes unstyled HTML. -->
+    <style>
+      html { background: #0b1020; }
+      body { margin: 0; background: #0b1020; opacity: 0; }
+      html.ready body { opacity: 1; transition: opacity 0.18s ease-out; }
+    </style>
+    <noscript><style>body { opacity: 1 !important; }</style></noscript>
+  </head>
+  <body>
+    <div id="app" class="app">
+      <header class="topbar">
+        <div class="topbar-main">
+          <button class="brand" id="btnHome" title="Back to tank select">
+            <span class="brand-badge">AI</span><span class="brand-name">TANK ARENA</span>
+          </button>
+          <div class="round-pill" id="roundPill">
+            <span id="roundLabel">ROUND 1 / 10</span>
+          </div>
+          <div class="topbar-end"><button class="chip hidden" id="btnMove" title="Toggle movement mode"></button></div>
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn" id="btnSound" aria-label="Toggle sound"></button>
+          <button class="icon-btn" id="btnPause" aria-label="Pause"></button>
+          <button class="icon-btn" id="btnShare" aria-label="Share"></button>
+          <button class="icon-btn" id="btnRecords" aria-label="Records"></button>
+          <button class="icon-btn" id="btnSettings" aria-label="Settings"></button>
+        </div>
+      </header>
+
+      <main class="stage">
+        <div class="arena-col">
+          <div class="arena-wrap" id="arenaWrap">
+            <div class="arena-frame" id="arenaFrame">
+              <canvas id="game" aria-label="Game arena"></canvas>
+
+
+              <div class="ov ov-result hidden" id="ovResult">
+                <div class="result-banner" id="resultBanner">
+                  <div class="result-kicker" id="resultKicker"></div>
+                  <div class="result-title" id="resultTitle"></div>
+                  <div class="result-sub" id="resultSub"></div>
+                </div>
+                <button class="btn btn-lg result-next" id="btnNext">Next Round <kbd>Enter</kbd></button>
+              </div>
+
+              <div class="ov ov-pause hidden" id="ovPause">
+                <div class="g-card pause-card">
+                  <div class="g-title">Paused</div>
+                  <button class="btn btn-lg" id="btnResume">Resume <kbd>Space</kbd></button>
+                  <button class="btn btn-secondary" id="btnPauseSettings">Settings</button>
+                  <button class="btn btn-secondary" id="btnQuit">Change Tank</button>
+                </div>
+              </div>
+
+
+
+            </div>
+          </div>
+          <div class="scorebar" id="scorebar"></div>
+        </div>
+
+        <aside class="side">
+          <section class="panel tanks-panel">
+            <div class="panel-h"><span>Tanks</span><small>last tank standing</small></div>
+            <ul class="tank-list" id="tankList"></ul>
+            <div class="time-left"><span>Time Left</span><b id="timeLeft">2:00.0</b></div>
+          </section>
+          <div class="spectate-bar hidden" id="spectateBar">
+                <span class="sb-text" id="spectateText">You were destroyed</span>
+                <div class="sb-speed" id="speedBtns">
+                  <button data-speed="1" class="on">1×</button><button data-speed="2">2×</button><button data-speed="4">4×</button>
+                </div>
+                <button class="btn btn-sm" id="btnSkip">Skip Round</button>
+              </div>
+          <section class="panel pad-panel hidden" id="padPanel">
+            <div class="pad">
+              <button class="pad-key k-up" data-codes="ArrowUp">▲</button>
+              <button class="pad-key k-left" data-codes="ArrowLeft">◀</button>
+              <button class="pad-key k-down" data-codes="ArrowDown">▼</button>
+              <button class="pad-key k-right" data-codes="ArrowRight">▶</button>
+            </div>
+            <div class="pad-right">
+              <button class="pad-fire" id="padFire">FIRE</button>
+              <div class="pad-hint" id="padHint"></div>
+            </div>
+          </section>
+        </aside>
+      </main>
+
+      <div class="mini-hud" id="miniHud">
+        <span class="mini-time" id="miniTime">2:00.0</span>
+      </div>
+      <div class="touch" id="touch">
+        <div class="joy" id="joy"><div class="joy-knob" id="joyKnob"></div></div>
+        <button class="touch-fire" id="touchFire">FIRE</button>
+      </div>
+
+      <div class="select hidden" id="selectScreen">
+        <div class="select-inner">
+          <div class="select-head">
+            <h1 class="logo"><span class="logo-ai">AI</span> TANK ARENA</h1>
+            <p class="tagline">5 AIs · 1 arena · one hit kills · last tank standing</p>
+          </div>
+          <div class="select-label">Choose your tank</div>
+          <div class="cards" id="cards"></div>
+          <div class="select-actions">
+            <button class="btn btn-xl" id="btnDeploy">Deploy <kbd>Enter</kbd></button>
+          </div>
+          <div class="select-foot">
+            <span class="select-diff" id="selectDiff"></span>
+            <button class="link-btn" id="btnSelRecords">Records</button>
+            <button class="link-btn" id="btnSelSettings">Settings</button>
+            <a class="link-btn" href="#howto">How to play ↓</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="rotate-hint" id="rotateHint">
+        <div class="rotate-phone"></div>
+        <p>Rotate your device to landscape</p>
+      </div>
+    </div>
+
+    <section class="below" id="below">
+      <div class="below-inner">
+        <section class="panel howto" id="howto">
+          <div class="panel-h"><span>How to play</span><small>one hit · one kill</small></div>
+          <div class="howto-grid">
+            <div>
+              <h3>Goal</h3>
+              <p>Five tanks drop into a random maze. Every bullet is lethal — be the <b>last tank standing</b> to win the round. A series is 10 rounds; your lifetime record is saved in this browser.</p>
+            </div>
+            <div>
+              <h3>Controls</h3>
+              <p><kbd>W A S D</kbd> / <kbd>Arrows</kbd> move · <kbd>K</kbd> or <kbd>C</kbd> fire · <kbd>Space</kbd> pause · <kbd>Enter</kbd> next round. On phones use the joystick and FIRE button.</p>
+            </div>
+            <div>
+              <h3>Ricochets</h3>
+              <p>Bullets bounce once off walls and burst on the second hit. Your own bullets never hurt you, and there's no ammo cap — only a short reload. You can't fire with your barrel against a wall.</p>
+            </div>
+            <div>
+              <h3>Power-ups</h3>
+              <p>Crates drop 15, 30 and 50 seconds into each round. Drive over one for 5 s of <b class="c-stealth">Stealth</b> (invisible), <b class="c-phase">Phase</b> (bullets pass through walls) or <b class="c-berserk">Berserk</b> (invincible + faster bullets).</p>
+            </div>
+            <div>
+              <h3>The bots</h3>
+              <p><b class="c-gpt">GPT</b> balanced · <b class="c-claude">Claude</b> evasive bank-shot tactician · <b class="c-deepseek">DeepSeek</b> aggressive rusher · <b class="c-gemini">Gemini</b> mobile skirmisher · <b class="c-grok">Grok</b> unpredictable trick-shot maverick.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel comments" id="commentsPanel"></section>
+
+        <footer class="site-foot">
+          <nav class="foot-links" id="footLinks"><a href="./terms.html">Terms</a><a href="./privacy.html">Privacy</a><a href="./contact.html">Contact</a></nav>
+          <p>© 2026 AI Tank Arena · aitankarena.com</p>
+          <p class="disclaimer">Fan-made game. Not affiliated with or endorsed by OpenAI, Anthropic, Google, DeepSeek or xAI. Tank names are tributes; bots run scripted game AI, not the named models.</p>
+        </footer>
+      </div>
+    </section>
+
+    <div id="modalRoot"></div>
+    <div id="toast" class="toast"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

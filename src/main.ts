@@ -695,8 +695,15 @@ joy.addEventListener('pointermove', (e) => { if (input.joyActive) joyMove(e); })
 joy.addEventListener('pointerup', joyEnd);
 joy.addEventListener('pointercancel', joyEnd);
 const tf = $('touchFire');
-tf.addEventListener('pointerdown', (e) => { e.preventDefault(); sfx.unlock(); input.queueFire(); tf.classList.add('on'); });
-for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) tf.addEventListener(ev, () => tf.classList.remove('on'));
+tf.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  tf.setPointerCapture(e.pointerId);
+  sfx.unlock();
+  input.queueFire();
+  tf.classList.add('on');
+});
+const touchFireEnd = () => tf.classList.remove('on');
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) tf.addEventListener(ev, touchFireEnd);
 
 // buttons
 $('btnNext').onclick = () => void nextRound();

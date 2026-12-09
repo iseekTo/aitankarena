@@ -22,6 +22,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
+html { touch-action: manipulation; }
 body {
   background:
     radial-gradient(1200px 600px at 50% -10%, #1b2750 0%, transparent 60%),
@@ -33,7 +34,13 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
-button { font-family: inherit; cursor: pointer; color: inherit; }
+button {
+  font-family: inherit;
+  cursor: pointer;
+  color: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
 kbd {
   display: inline-block;
   font-family: var(--body);
@@ -327,11 +334,23 @@ kbd {
 .mini-ammo { display: inline-flex; gap: 3px; }
 
 /* touch controls */
-.touch { display: none; }
+.touch {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 .joy {
   position: absolute;
-  z-index: 10;
-  left: max(16px, env(safe-area-inset-left)); bottom: 18px;
+  z-index: 1;
+  pointer-events: auto;
+  left: max(16px, env(safe-area-inset-left)); bottom: max(24px, env(safe-area-inset-bottom));
   width: 128px; height: 128px;
   border-radius: 50%;
   background: radial-gradient(circle, rgba(20,28,50,0.25), rgba(20,28,50,0.45));
@@ -350,8 +369,9 @@ kbd {
 }
 .touch-fire {
   position: absolute;
-  z-index: 10;
-  right: max(20px, env(safe-area-inset-right)); bottom: 24px;
+  z-index: 1;
+  pointer-events: auto;
+  right: max(20px, env(safe-area-inset-right)); bottom: max(30px, env(safe-area-inset-bottom));
   width: 104px; height: 104px;
   border-radius: 50%;
   font-family: var(--display);
@@ -361,8 +381,10 @@ kbd {
   border: 4px solid #0a0f1d;
   box-shadow: 0 6px 0 #8a5d00, 0 10px 24px rgba(0,0,0,0.4);
   touch-action: none;
+  outline: none;
   opacity: 0.92;
 }
+.touch-fire:focus { outline: none; }
 .touch-fire.on { transform: translateY(4px); box-shadow: 0 2px 0 #8a5d00; }
 
 /* ───────────── Score bar ───────────── */
@@ -837,8 +859,21 @@ kbd {
   .round-pill { padding: 5px 12px; font-size: 13px; }
   .icon-btn { width: 34px; height: 34px; }
   .side { display: none; }
-  .side:has(.spectate-bar:not(.hidden)) { display: flex; position: absolute; left: 8px; bottom: 8px; width: auto; z-index: 6; }
+  .side:has(.spectate-bar:not(.hidden)) {
+    display: flex;
+    position: fixed;
+    right: 8px;
+    top: 50px;
+    bottom: auto;
+    width: 88px;
+    z-index: 6;
+  }
   .side:has(.spectate-bar:not(.hidden)) > .panel:not(.spectate-bar) { display: none; }
+  .spectate-bar { gap: 7px; padding: 8px 6px; border-radius: 12px; white-space: normal; }
+  .sb-text { font-size: 10px; line-height: 1.15; letter-spacing: 0.02em; overflow-wrap: anywhere; }
+  .sb-speed { flex-direction: column; }
+  .sb-speed button { min-height: 26px; padding: 3px 0; }
+  .spectate-bar .btn { padding: 6px 2px; font-size: 9px; line-height: 1.15; white-space: normal; }
   .mini-hud { display: flex; }
   .scorebar { gap: 5px; }
   .sb-slot { padding: 4px 8px; gap: 5px; }

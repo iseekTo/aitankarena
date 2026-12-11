@@ -55,6 +55,7 @@ export default defineConfig(({ mode }) => {
           contact: 'contact.html',
           'fun-ai-benchmark-games': 'fun-ai-benchmark-games.html',
           'gpt-vs-claude-game': 'gpt-vs-claude-game.html',
+          'yandex_f3a7ee68df4d35a4': 'yandex_f3a7ee68df4d35a4.html',
         },
       },
     },

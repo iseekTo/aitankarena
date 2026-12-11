@@ -7,6 +7,18 @@
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://aitankarena.com/fun-ai-benchmark-games.html</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://aitankarena.com/gpt-vs-claude-game.html</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://aitankarena.com/contact.html</loc>
     <lastmod>2026-12-03</lastmod>
     <changefreq>yearly</changefreq>

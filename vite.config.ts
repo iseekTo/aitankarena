@@ -53,6 +53,8 @@ export default defineConfig(({ mode }) => {
           privacy: 'privacy.html',
           terms: 'terms.html',
           contact: 'contact.html',
+          'fun-ai-benchmark-games': 'fun-ai-benchmark-games.html',
+          'gpt-vs-claude-game': 'gpt-vs-claude-game.html',
         },
       },
     },

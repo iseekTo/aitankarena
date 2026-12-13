@@ -5,3 +5,5 @@ dist-crazygames
 .env
 .env.local
 .claude
+
+tank_arena.md

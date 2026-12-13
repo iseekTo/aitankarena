@@ -1,7 +1,7 @@
 import './style.css';
 import {
-  BULLET_SPEEDS, COUNTDOWN, DT, MODELS, POWERS, ROUNDS_PER_SERIES, W,
-  type BulletSpeedKey, type Difficulty, type ModelId, type MoveMode,
+  BULLET_SPEEDS, COUNTDOWN, DT, LANDSCAPE, MODELS, PORTRAIT, POWERS, ROUNDS_PER_SERIES,
+  type BulletSpeedKey, type Difficulty, type ModelId, type MoveMode, type World,
 } from './config';
 import { EMPTY_INPUT, Game } from './game';
 import { Renderer } from './render';
@@ -12,13 +12,15 @@ import { ICONS, tankIcon } from './icons';
 import { LocalCommentStore, mountComments } from './comments';
 import { IS_PORTAL, platform } from './platform';
 import { SOCIAL, cardBlob, challengeUrl, drawCard, readChallengeSeed, shareText, type ShareData } from './share';
+import { autoFullscreen, isPortraitPhone, rearmFullscreen, watchFullscreen } from './fullscreen';
+import { initSmoothAnchors } from './scrollto';
 
 // ───────────────────────── helpers ─────────────────────────
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const setText = (el: HTMLElement, s: string) => { if (el.textContent !== s) el.textContent = s; };
 const zeroWins = () => Object.fromEntries(MODELS.map((m) => [m.id, 0])) as Record<ModelId, number>;
 const newSeed = () => (Math.random() * 2 ** 31) >>> 0;
-const pan = (x: number) => ((x / W) * 2 - 1) * 0.7;
+const pan = (x: number) => ((x / world.w) * 2 - 1) * 0.7;
 
 function fmtTime(t: number): string {
   const tenths = Math.max(0, Math.floor(t * 10));
@@ -53,6 +55,20 @@ let stats = loadStats();
 const sfx = new Sfx(settings.volume, settings.muted, settings.musicVolume, settings.musicOn);
 const input = new Input(settings.fireKeys);
 const renderer = new Renderer($<HTMLCanvasElement>('game'));
+/** Arena shape for the current round: landscape 7×5, or portrait 5×7 on tall phones. */
+let world: World = LANDSCAPE;
+const pickWorld = (): World => (isPortraitPhone() ? PORTRAIT : LANDSCAPE);
+
+// The on-screen pad is a fixed overlay, so it has to be hidden whenever the board
+// is not on screen: tank select, after the round ends, or scrolled down to the
+// How-to / Comments section.
+const touchRoot = $('touch');
+let boardInView = true;
+const isLiveNow = () => game !== undefined && (game.phase === 'countdown' || game.phase === 'playing' || game.phase === 'ending');
+function syncTouch() {
+  const dead = !!game?.player && !game.player.alive;
+  touchRoot.classList.toggle('hidden', !(screen === 'play' && boardInView && isLiveNow() && !dead && !paused));
+}
 
 interface Series {
   player: ModelId;
@@ -72,6 +88,11 @@ let series: Series | null = null;
 let game!: Game;
 let paused = false;
 let pausedByModal = false;
+let pausedByOrientation = false;
+/** Skip is dead for 2 s after the spectator bar appears, so a FIRE tap that lands
+ *  where the button pops up cannot end the round. */
+let skipArmedAt = 0;
+let skipBarShown = false;
 let speedMult = 1;
 let skipping = false;
 let resultVisible = false;
@@ -91,19 +112,23 @@ const newSeries = (player: ModelId): Series => {
 };
 
 function makeGame(player: ModelId | null, attract: boolean) {
+  world = pickWorld();
   game = new Game({
     seed: series && !attract ? roundSeed(series.seed, series.round) : newSeed(),
     playerModel: player,
     bulletSpeed: BULLET_SPEEDS[settings.bulletSpeed],
     difficulty: settings.difficulty,
+    world,
   });
   if (attract) game.beginImmediately();
   renderTankList();
+  layout();
 }
 
 // ───────────────────────── flow ─────────────────────────
 function openSelect() {
   screen = 'select';
+  document.body.classList.remove('is-playing');
   series = null;
   paused = false;
   skipping = false;
@@ -113,6 +138,7 @@ function openSelect() {
   for (const id of ['ovResult', 'ovPause', 'spectateBar']) $(id).classList.add('hidden');
   sfx.track('menu');
   $('selectScreen').classList.remove('hidden');
+  syncTouch();
   makeGame(null, true);
   renderCards();
   updateTopbar();
@@ -127,6 +153,10 @@ function deploy(model: ModelId) {
   series = newSeries(model);
   screen = 'play';
   $('selectScreen').classList.add('hidden');
+  document.body.classList.add('is-playing');
+  window.scrollTo(0, 0);
+  rearmFullscreen();
+  autoFullscreen(layout);
   newRound();
 }
 
@@ -585,6 +615,7 @@ function renderScorebar() {
 }
 
 function hud() {
+  syncTouch();
   const p = game.player;
   const live = game.phase === 'playing' || game.phase === 'ending';
   const tl = fmtTime(game.timeLeft);
@@ -623,6 +654,14 @@ function hud() {
   const bar = $('spectateBar');
   const showBar = screen === 'play' && live && !skipping && !paused && (!p || !p.alive);
   bar.classList.toggle('hidden', !showBar);
+  if (showBar !== skipBarShown) {
+    skipBarShown = showBar;
+    if (showBar) skipArmedAt = performance.now() + 2000;
+  }
+  // Looks like a normal button; it simply does not take taps for the first 2 s.
+  const skipBtn = $('btnSkip');
+  const armed = showBar && performance.now() < skipArmedAt;
+  skipBtn.classList.toggle('arming', armed);
   if (showBar) {
     let html = 'Watching 4 AIs';
     if (p) {
@@ -653,9 +692,9 @@ function layout() {
   const gap = parseFloat(cs.getPropertyValue('--gap')) || 0;
   const inner = app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const aw = inner - side - gap - 18, ah = wrap.clientHeight - 18;
-  const cssW = Math.max(200, Math.floor(Math.min(aw, (ah * W) / 600)));
+  const cssW = Math.max(200, Math.floor(Math.min(aw, (ah * world.w) / world.h)));
   app.style.setProperty('--aw', `${cssW + 18}px`);
-  renderer.resize(cssW);
+  renderer.resize(cssW, world);
   $('arenaFrame').style.setProperty('--fw', `${cssW + 18}px`);
   $('scorebar').classList.toggle('narrow', cssW < 900);
   // Shell width = arena frame + gap + side panel; the How-to / Comments section inherits it.
@@ -663,7 +702,29 @@ function layout() {
 }
 new ResizeObserver(layout).observe($('arenaWrap'));
 new ResizeObserver(layout).observe($('app'));
-window.addEventListener('resize', layout);
+window.addEventListener('resize', () => { layout(); syncOrientation(); });
+
+// Rotating to portrait hides the arena behind the "rotate" hint, so freeze the
+// round instead of letting the player die to bots they cannot see.
+function syncOrientation() {
+  const want = pickWorld();
+  if (screen === 'select') {
+    // The attract-mode arena follows the device, so the preview is the real shape.
+    if (want !== world) { makeGame(null, true); layout(); }
+    pausedByOrientation = false;
+    return;
+  }
+  // A round keeps the arena it started with. Freeze it while the viewport reflows,
+  // then let the next round pick up the new orientation.
+  if (want !== world && !paused && isLive()) { togglePause(true); pausedByOrientation = true; }
+  else if (want === world && pausedByOrientation) { pausedByOrientation = false; if (paused) togglePause(false); }
+}
+new IntersectionObserver(([e]) => {
+  boardInView = e.isIntersecting;
+  syncTouch();
+}, { threshold: 0.4 }).observe($('arenaWrap'));
+watchFullscreen(layout);
+window.addEventListener('orientationchange', () => window.setTimeout(() => { layout(); syncOrientation(); }, 220));
 
 // ───────────────────────── input wiring ─────────────────────────
 let padFireDown = false;
@@ -690,7 +751,7 @@ function joyMove(e: PointerEvent) {
   knob.style.transform = `translate(${dx * rad * 0.55}px, ${dy * rad * 0.55}px)`;
 }
 function joyEnd() { input.joyActive = false; input.joyX = input.joyY = 0; knob.style.transform = ''; }
-joy.addEventListener('pointerdown', (e) => { e.preventDefault(); joy.setPointerCapture(e.pointerId); sfx.unlock(); joyMove(e); });
+joy.addEventListener('pointerdown', (e) => { e.preventDefault(); joy.setPointerCapture(e.pointerId); sfx.unlock(); autoFullscreen(layout); joyMove(e); });
 joy.addEventListener('pointermove', (e) => { if (input.joyActive) joyMove(e); });
 joy.addEventListener('pointerup', joyEnd);
 joy.addEventListener('pointercancel', joyEnd);
@@ -699,6 +760,7 @@ tf.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   tf.setPointerCapture(e.pointerId);
   sfx.unlock();
+  autoFullscreen(layout);
   input.queueFire();
   tf.classList.add('on');
 });
@@ -710,7 +772,11 @@ $('btnNext').onclick = () => void nextRound();
 $('btnResume').onclick = () => togglePause(false);
 $('btnPauseSettings').onclick = () => openSettings();
 $('btnQuit').onclick = () => { paused = false; openSelect(); };
-$('btnSkip').onclick = () => { sfx.click(); skipping = true; };
+$('btnSkip').onclick = () => {
+  if (performance.now() < skipArmedAt) return; // arming window: ignore stray taps
+  sfx.click();
+  skipping = true;
+};
 document.querySelectorAll<HTMLElement>('#speedBtns button').forEach((b) => (b.onclick = () => { sfx.click(); setSpeedButtons(Number(b.dataset.speed)); }));
 $('btnMove').onclick = () => { sfx.click(); setMoveMode(settings.moveMode === 'direct' ? 'classic' : 'direct'); toast(settings.moveMode === 'direct' ? 'Direct move: tank drives the way you press' : 'Classic move: W/S drive · A/D rotate'); };
 $('btnSound').onclick = () => { sfx.unlock(); setMuted(!settings.muted); sfx.click(); };
@@ -909,6 +975,7 @@ function openShare() {
 void Promise.race([document.fonts?.ready ?? Promise.resolve(), new Promise((r) => setTimeout(r, 1500))]).then(() => {
   requestAnimationFrame(() => document.documentElement.classList.add('ready'));
 });
+initSmoothAnchors();
 renderScorebar();
 updatePadHint();
 if (IS_PORTAL) { $('commentsPanel').remove(); $('footLinks').remove(); $('btnShare').remove(); }

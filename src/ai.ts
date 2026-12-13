@@ -3,7 +3,7 @@ import {
   TANK_SPEED, TURN_RATE, type Difficulty, type ModelId,
 } from './config';
 import type { Game, Tank } from './game';
-import { NAV, NC, NR } from './nav';
+import { NAV } from './nav';
 import {
   angDiff, clamp, clearLine, firstContact, pushOut, samplePath, tracePath, wallsNear, type Rect, type Seg,
 } from './physics';
@@ -155,7 +155,7 @@ export class Brain {
   private lastPickups = 0;
   private readonly foresight: boolean;
   private readonly lims: number[] = [];
-  private readonly dist = new Int32Array(NC * NR);
+  private readonly dist: Int32Array;
   private readonly segs: Seg[] = [];
   private readonly near: Rect[] = [];
   private readonly vThreats: Threat[];
@@ -177,6 +177,7 @@ export class Brain {
       horizon: Math.min(THREAT_K, base.horizon + this.p.horizonBonus),
     };
     this.rng = mulberry32(seed);
+    this.dist = new Int32Array(g.nav.nc * g.nav.nr);
     this.tick = Math.floor(this.rng() * 12);
     this.vThreats = MODELS.map(() => ({
       id: -1, owner: -1, xs: new Float32Array(THREAT_K + 1), ys: new Float32Array(THREAT_K + 1),
@@ -253,7 +254,7 @@ export class Brain {
         if (dist[c] >= 0 && dist[c] < bestD) { bestD = dist[c]; best = c; }
       }
       if (best < 0) for (let i = 0; i < 6 && best < 0; i++) {
-        const c = Math.floor(this.rng() * NC * NR);
+        const c = Math.floor(this.rng() * g.nav.nc * g.nav.nr);
         if (nav.walk[c] && dist[c] >= 0) best = c;
       }
       this.path = best >= 0 ? nav.path(dist, best) : [];
@@ -303,7 +304,7 @@ export class Brain {
     for (const pu of g.pickups) consider(nav.cellOf(pu.x, pu.y));
     for (let i = 0; i < 40; i++) {
       for (let tries = 0; tries < 5; tries++) {
-        const c = Math.floor(this.rng() * NC * NR);
+        const c = Math.floor(this.rng() * g.nav.nc * g.nav.nr);
         if (nav.walk[c] && dist[c] >= 0) { consider(c); break; }
       }
     }

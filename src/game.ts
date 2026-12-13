@@ -2,7 +2,7 @@ import {
   BERSERK_BULLET_MUL, BULLET_LIFE, BULLET_MAX_BOUNCES, BULLET_R, COUNTDOWN, DIRECT_TURN_RATE, END_DELAY,
   FIRE_COOLDOWN, MODELS, MUZZLE_DIST, PICKUP_R, POWER_DURATION, POWER_KINDS, POWER_SCHEDULE,
   POWER_MAX_ON_MAP, POWERS, ROUND_TIME, TANK_HIT_R, TANK_R, TANK_REVERSE_SPEED, TANK_SPEED, TURN_RATE,
-  type Difficulty, type ModelDef, type ModelId, type PowerKind,
+  LANDSCAPE, type Difficulty, type ModelDef, type ModelId, type PowerKind, type World,
 } from './config';
 import { Brain, THREAT_K, TS, type TankInput, type Threat } from './ai';
 import { generateMaze, type Maze } from './maze';
@@ -83,6 +83,8 @@ export interface GameOptions {
   playerModel: ModelId | null;
   bulletSpeed: number;
   difficulty: Difficulty;
+  /** Arena shape: 840×600 landscape (default) or 600×840 portrait. */
+  world?: World;
   headless?: boolean;
 }
 
@@ -116,8 +118,8 @@ export class Game {
 
   constructor(readonly opts: GameOptions) {
     this.rng = mulberry32(opts.seed);
-    this.maze = generateMaze(opts.seed);
-    this.nav = new NavGrid(this.maze.walls);
+    this.maze = generateMaze(opts.seed, opts.world ?? LANDSCAPE);
+    this.nav = new NavGrid(this.maze.walls, this.maze.world);
     this.bulletSpeed = opts.bulletSpeed;
     this.headless = !!opts.headless;
     this.border = this.maze.walls.slice(0, 4); // outer walls come first
@@ -134,6 +136,7 @@ export class Game {
     });
   }
 
+  get world(): World { return this.maze.world; }
   get timeLeft() { return Math.max(0, ROUND_TIME - this.elapsed); }
   get player(): Tank | undefined { return this.tanks.find((t) => t.isPlayer); }
   get walls() { return this.maze.walls; }

@@ -1,4 +1,4 @@
-import { BULLET_R, COUNTDOWN, H, MUZZLE_DIST, POWER_DURATION, POWERS, W, type PowerKind } from './config';
+import { BULLET_R, COUNTDOWN, LANDSCAPE, MUZZLE_DIST, POWER_DURATION, POWERS, type PowerKind, type World } from './config';
 import type { Game, Particle, Pickup, Tank } from './game';
 
 export interface View {
@@ -16,24 +16,27 @@ export class Renderer {
   private floorKey = '';
   private k = 1;
   private dpr = 1;
+  private world: World = LANDSCAPE;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
   }
 
-  resize(cssW: number) {
+  resize(cssW: number, world: World = LANDSCAPE) {
+    this.world = world;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cssH = (cssW * H) / W;
+    const cssH = (cssW * world.h) / world.w;
     this.canvas.style.width = `${cssW}px`;
     this.canvas.style.height = `${cssH}px`;
     this.canvas.width = Math.round(cssW * this.dpr);
     this.canvas.height = Math.round(cssH * this.dpr);
-    this.k = cssW / W;
+    this.k = cssW / world.w;
     this.floorKey = '';
   }
 
   private buildFloor(g: Game) {
-    const key = `${g.maze.seed}:${this.canvas.width}`;
+    const W = this.world.w, H = this.world.h;
+    const key = `${W}x${H}:${g.maze.seed}:${this.canvas.width}`;
     if (key === this.floorKey && this.floor) return;
     this.floorKey = key;
     const c = this.floor ?? document.createElement('canvas');
@@ -75,6 +78,7 @@ export class Renderer {
   }
 
   draw(g: Game, v: View) {
+    const W = g.world.w, H = g.world.h;
     const ctx = this.ctx;
     this.buildFloor(g);
     const s = this.k * this.dpr;
@@ -231,7 +235,7 @@ export class Renderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     const half = ctx.measureText(text).width / 2;
-    const x = Math.max(half + 9, Math.min(W - half - 9, t.x));
+    const x = Math.max(half + 9, Math.min(this.world.w - half - 9, t.x));
     let y = t.y - (preview ? 27 : 23);
     if (y < 20) y = t.y + (preview ? 38 : 32); // flip below the tank near the top wall
     ctx.lineWidth = 3.5;
@@ -393,7 +397,7 @@ export class Renderer {
     const ctx = this.ctx;
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-    ctx.translate(W / 2, H / 2);
+    ctx.translate(this.world.w / 2, this.world.h / 2);
     ctx.scale(scale, scale);
     ctx.font = '120px "Russo One", Impact, sans-serif';
     ctx.textAlign = 'center';

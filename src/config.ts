@@ -1,9 +1,21 @@
 // ───────────────────────── Arena geometry ─────────────────────────
-export const W = 840;
-export const H = 600;
-export const COLS = 7;
-export const ROWS = 5;
-export const CELL = 120;
+/**
+ * A maze is generated on a cols × rows grid of `cell` squares. Landscape phones
+ * play 7×5 (840×600); portrait phones play the transposed 5×7 (600×840) so the
+ * tanks stay the same size instead of being shrunk to fit a letterbox.
+ */
+export interface World {
+  readonly w: number;
+  readonly h: number;
+  readonly cols: number;
+  readonly rows: number;
+  readonly cell: number;
+}
+export const LANDSCAPE: World = { w: 840, h: 600, cols: 7, rows: 5, cell: 120 };
+export const PORTRAIT: World = { w: 600, h: 840, cols: 5, rows: 7, cell: 120 };
+// Legacy aliases: the default (landscape) arena.
+export const W = LANDSCAPE.w;
+export const H = LANDSCAPE.h;
 export const WALL_T = 6;
 export const LOOP_RATIO = 0.34;
 

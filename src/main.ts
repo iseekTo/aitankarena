@@ -105,6 +105,17 @@ let rebind: { index: number; btn: HTMLButtonElement } | null = null;
 
 const isLive = () => game.phase === 'countdown' || game.phase === 'playing' || game.phase === 'ending';
 
+/**
+ * Touch screens freeze the page during a round (a stray swipe used to leave the
+ * board half off-screen). Desktop keeps scrolling: mouse users can read the
+ * How-to mid-series without leaving the game.
+ */
+function lockScroll(on: boolean) {
+  document.body.classList.toggle('is-playing', on);
+  const touch = window.matchMedia('(pointer: coarse)').matches;
+  document.documentElement.style.overflow = on && touch ? 'hidden' : '';
+}
+
 const roundSeed = (base: number, round: number) => (Math.imul(base ^ 0x5bd1e995, 2654435761) + round * 0x9e3779b1) >>> 0;
 let challengeSeed = readChallengeSeed();
 const newSeries = (player: ModelId): Series => {
@@ -130,7 +141,7 @@ function makeGame(player: ModelId | null, attract: boolean) {
 // ───────────────────────── flow ─────────────────────────
 function openSelect() {
   screen = 'select';
-  document.body.classList.remove('is-playing');
+  lockScroll(false);
   series = null;
   paused = false;
   skipping = false;
@@ -155,7 +166,7 @@ function deploy(model: ModelId) {
   series = newSeries(model);
   screen = 'play';
   $('selectScreen').classList.add('hidden');
-  document.body.classList.add('is-playing');
+  lockScroll(true);
   window.scrollTo(0, 0);
   rearmFullscreen();
   autoFullscreen(layout);

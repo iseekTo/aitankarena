@@ -1042,9 +1042,9 @@ kbd {
    exactly like a live button — it just swallows pointers until the window ends. */
 #btnSkip.arming { pointer-events: none; }
 
-/* While a round is running the page must not scroll: a stray swipe used to
-   leave the board half off-screen with the pad floating over the How-to text. */
-body.is-playing { overflow: hidden; }
+/* A round locks the page on touch screens (see lockScroll in main.ts): a stray
+   swipe used to leave the board half off-screen with the pad over the How-to.
+   Desktop keeps scrolling so mouse users can still read it mid-series. */
 
 /* ───────────── Immersive (fullscreen) ───────────── */
 /* Entered automatically on landscape phones (src/fullscreen.ts). The only job

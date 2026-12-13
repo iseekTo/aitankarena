@@ -75,7 +75,7 @@ export class Input {
   get right() { return this.down(RIGHT); }
 
   read(mode: MoveMode): TankInput {
-    const fire = this.fireQueuedAt >= 0 && performance.now() - this.fireQueuedAt < 160;
+    const fire = this.fireHeld || (this.fireQueuedAt >= 0 && performance.now() - this.fireQueuedAt < 160);
     if (this.fireQueuedAt >= 0 && !fire) this.fireQueuedAt = -1;
     const kx = (this.right ? 1 : 0) - (this.left ? 1 : 0);
     const ky = (this.downK ? 1 : 0) - (this.up ? 1 : 0);

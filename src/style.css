@@ -1009,6 +1009,35 @@ kbd {
 .soc-whatsapp { background: #1fa855; }
 .soc-facebook { background: #1877f2; }
 
+/* Winner photo/emoji on the result banner. Sits outside the skew so faces stay upright. */
+.win-badge {
+  position: absolute;
+  top: -16px;
+  right: 18px;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  font-size: 40px;
+  line-height: 1;
+  transform: skewX(6deg) rotate(-6deg);
+  filter: drop-shadow(0 8px 12px rgba(0,0,0,0.55));
+  animation: badgePop 0.5s cubic-bezier(.2,1.5,.4,1) both;
+}
+.win-badge img {
+  width: 64px; height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--c, #fff);
+  box-shadow: 0 0 0 3px #0a0f1d;
+  background: #1b2440;
+}
+@keyframes badgePop {
+  0% { opacity: 0; transform: skewX(6deg) rotate(-6deg) scale(0.3); }
+  70% { opacity: 1; transform: skewX(6deg) rotate(-6deg) scale(1.12); }
+  100% { opacity: 1; transform: skewX(6deg) rotate(-6deg) scale(1); }
+}
+
 /* Spectator "Skip" arms for 2 s so a stray tap cannot end the round. It looks
    exactly like a live button — it just swallows pointers until the window ends. */
 #btnSkip.arming { pointer-events: none; }

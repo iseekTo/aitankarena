@@ -19,6 +19,8 @@ import { initSmoothAnchors } from './scrollto';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const setText = (el: HTMLElement, s: string) => { if (el.textContent !== s) el.textContent = s; };
 const zeroWins = () => Object.fromEntries(MODELS.map((m) => [m.id, 0])) as Record<ModelId, number>;
+/** Fallback faces for the winner badge: drop public/avatars/<id>.png in to override. */
+const WIN_EMOJI: Record<ModelId, string> = { gpt: '🦸', claude: '🧘', deepseek: '🐋', gemini: '🐱', grok: '🚀' };
 const newSeed = () => (Math.random() * 2 ** 31) >>> 0;
 const pan = (x: number) => ((x / world.w) * 2 - 1) * 0.7;
 
@@ -234,6 +236,16 @@ function showResult() {
   $('resultSub').textContent = w
     ? `${w.kills} kill${w.kills === 1 ? '' : 's'} · ${fmtTime(game.elapsed)}`
     : game.timeLeft <= 0 ? "Time's up — more than one tank survived" : 'No tank survived';
+  const badge = $('winBadge');
+  badge.classList.toggle('hidden', !w);
+  if (w) {
+    badge.style.setProperty('--c', w.model.color);
+    badge.textContent = WIN_EMOJI[w.model.id]; // until a photo exists
+    const img = new Image();
+    img.alt = w.model.name;
+    img.onload = () => { badge.textContent = ''; badge.append(img); };
+    img.src = `./avatars/${w.model.id}.png`;
+  }
   $('btnNext').innerHTML = series.round >= ROUNDS_PER_SERIES ? 'Series Results <kbd>Enter</kbd>' : 'Next Round <kbd>Enter</kbd>';
   $('ovResult').classList.remove('hidden');
   resultVisible = true;
@@ -736,8 +748,8 @@ document.querySelectorAll<HTMLElement>('.pad-key').forEach((k) => {
   k.addEventListener('pointercancel', up);
   k.addEventListener('lostpointercapture', up);
 });
-$('padFire').addEventListener('pointerdown', (e) => { e.preventDefault(); input.queueFire(); padFireDown = true; });
-for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('padFire').addEventListener(ev, () => (padFireDown = false));
+$('padFire').addEventListener('pointerdown', (e) => { e.preventDefault(); input.queueFire(); input.fireHeld = true; padFireDown = true; });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('padFire').addEventListener(ev, () => { input.fireHeld = false; padFireDown = false; });
 
 // touch joystick
 const joy = $('joy'), knob = $('joyKnob');
@@ -761,10 +773,11 @@ tf.addEventListener('pointerdown', (e) => {
   tf.setPointerCapture(e.pointerId);
   sfx.unlock();
   autoFullscreen(layout);
+  input.fireHeld = true; // hold to fire at the cooldown rate
   input.queueFire();
   tf.classList.add('on');
 });
-const touchFireEnd = () => tf.classList.remove('on');
+const touchFireEnd = () => { input.fireHeld = false; tf.classList.remove('on'); };
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) tf.addEventListener(ev, touchFireEnd);
 
 // buttons
@@ -981,6 +994,8 @@ updatePadHint();
 if (IS_PORTAL) { $('commentsPanel').remove(); $('footLinks').remove(); $('btnShare').remove(); }
 else mountComments($('commentsPanel'), new LocalCommentStore());
 openSelect();
+// Dev-only handle for local testing; stripped from production builds.
+if (import.meta.env.DEV) (window as unknown as { __arena: unknown }).__arena = { game: () => game, input };
 if (challengeSeed !== null) toast('Challenge accepted! Your next series uses your friend\'s 10 maps.');
 layout();
 requestAnimationFrame(frame);

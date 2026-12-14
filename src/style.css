@@ -170,6 +170,7 @@ kbd {
   font-family: var(--display);
   font-size: 24px;
   letter-spacing: 0.04em;
+  color: #fff;
   text-shadow: 0 3px 0 #000, 0 0 18px rgba(255,201,60,0.15);
 }
 .round-pill {

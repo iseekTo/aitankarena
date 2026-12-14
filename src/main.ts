@@ -110,7 +110,10 @@ const isLive = () => game.phase === 'countdown' || game.phase === 'playing' || g
  * board half off-screen). Desktop keeps scrolling: mouse users can read the
  * How-to mid-series without leaving the game.
  */
+let scrollLocked = false;
 function lockScroll(on: boolean) {
+  if (on === scrollLocked) return;
+  scrollLocked = on;
   document.body.classList.toggle('is-playing', on);
   const touch = window.matchMedia('(pointer: coarse)').matches;
   document.documentElement.style.overflow = on && touch ? 'hidden' : '';
@@ -141,7 +144,6 @@ function makeGame(player: ModelId | null, attract: boolean) {
 // ───────────────────────── flow ─────────────────────────
 function openSelect() {
   screen = 'select';
-  lockScroll(false);
   series = null;
   paused = false;
   skipping = false;
@@ -166,7 +168,6 @@ function deploy(model: ModelId) {
   series = newSeries(model);
   screen = 'play';
   $('selectScreen').classList.add('hidden');
-  lockScroll(true);
   window.scrollTo(0, 0);
   rearmFullscreen();
   autoFullscreen(layout);
@@ -176,6 +177,7 @@ function deploy(model: ModelId) {
 /** Every round (including the first) goes straight into the 3-2-1 countdown. */
 function newRound() {
   if (!series) return;
+  window.scrollTo(0, 0);
   makeGame(series.player, false);
   paused = false;
   speedMult = 1;
@@ -639,6 +641,9 @@ function renderScorebar() {
 
 function hud() {
   syncTouch();
+  // Touch screens freeze the page only while a round is running; the result
+  // banner hands scrolling back so you can read the How-to / comments.
+  lockScroll(screen === 'play' && isLive());
   const p = game.player;
   const live = game.phase === 'playing' || game.phase === 'ending';
   const tl = fmtTime(game.timeLeft);

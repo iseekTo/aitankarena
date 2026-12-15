@@ -1,4 +1,5 @@
 node_modules
+.cloudflare
 dist
 dist-crazygames
 .DS_Store
@@ -7,3 +8,4 @@ dist-crazygames
 .claude
 
 tank_arena.md
+docs/*

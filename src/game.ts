@@ -50,6 +50,7 @@ export class Tank {
   berserkT = 0;
   killedBy = -1;
   deathTime = 0;
+  reviveT = 0;
   recoil = 0;
   flash = 0;
   tread = 0;
@@ -179,6 +180,7 @@ export class Game {
       t.stealthT = Math.max(0, t.stealthT - dt);
       t.phaseT = Math.max(0, t.phaseT - dt);
       t.berserkT = Math.max(0, t.berserkT - dt);
+      t.reviveT = Math.max(0, t.reviveT - dt);
     }
     if (this.pickupIdx < POWER_SCHEDULE.length && this.elapsed >= POWER_SCHEDULE[this.pickupIdx]) {
       this.pickupIdx++;
@@ -259,6 +261,34 @@ export class Game {
 
   canFire(t: Tank) { return t.alive && t.cooldown <= 0; }
 
+  revivePlayer(id = this.player?.id ?? -1): boolean {
+    if (id < 0 || this.phase === 'preview' || this.phase === 'countdown' || this.phase === 'over') return false;
+    const tank = this.tanks[id];
+    if (!tank || tank.alive) return false;
+    const candidates = this.maze.spawns
+      .map((spawn) => ({ spawn, distance: Math.min(...this.tanks.filter((other) => other.alive).map((other) => Math.hypot(other.x - spawn.x, other.y - spawn.y))) }))
+      .sort((a, b) => b.distance - a.distance);
+    const spawn = candidates[0]?.spawn ?? { x: tank.spawnX, y: tank.spawnY, angle: tank.angle };
+    tank.x = tank.spawnX = spawn.x;
+    tank.y = tank.spawnY = spawn.y;
+    tank.angle = spawn.angle;
+    tank.alive = true;
+    tank.killedBy = -1;
+    tank.deathTime = 0;
+    tank.vx = tank.vy = 0;
+    tank.cooldown = 0.6;
+    tank.stealthT = tank.phaseT = tank.berserkT = 0;
+    tank.reviveT = 2.5;
+    this.bullets = this.bullets.filter((bullet) => Math.hypot(bullet.x - tank.x, bullet.y - tank.y) > 72);
+    this.phase = 'playing';
+    this.endT = 0;
+    this.winner = -1;
+    if (!this.headless) {
+      this.particles.push({ kind: 'ring', x: tank.x, y: tank.y, vx: 0, vy: 0, life: 0.7, max: 0.7, size: 64, color: '#ffd34d', rot: 0, vr: 0, drag: 1 });
+    }
+    return true;
+  }
+
   private tryFire(t: Tank) {
     if (!this.canFire(t)) return;
     if (this.muzzleBlocked(t)) {
@@ -298,7 +328,7 @@ export class Game {
       // tank hits along this sub-segment (continuous, no tunnelling)
       let victim: Tank | null = null, bestS = 2;
       for (const t of this.tanks) {
-        if (!t.alive || t.id === b.owner) continue; // own bullets never hurt you
+        if (!t.alive || t.id === b.owner || t.reviveT > 0) continue; // own bullets never hurt you; revived tanks get a brief shield
         const s = segCircle(b.x, b.y, ex, ey, t.x, t.y, TANK_HIT_R + BULLET_R);
         if (s >= 0 && s < bestS) { bestS = s; victim = t; }
       }

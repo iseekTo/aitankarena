@@ -12,6 +12,10 @@ import { ICONS, tankIcon } from './icons';
 import { LocalCommentStore, mountComments } from './comments';
 import { IS_PORTAL, platform } from './platform';
 import { SOCIAL, cardBlob, challengeUrl, drawCard, readChallengeSeed, shareText, type ShareData } from './share';
+import {
+  claimReviveLink, getReviveClientId, getReviveStatus, hasReviveActivity,
+  readReviveToken, useReviveCredit, type ReviveClaimResult,
+} from './revive';
 import { autoFullscreen, isPortraitPhone, rearmFullscreen, watchFullscreen } from './fullscreen';
 import { initSmoothAnchors } from './scrollto';
 
@@ -57,6 +61,7 @@ let stats = loadStats();
 const sfx = new Sfx(settings.volume, settings.muted, settings.musicVolume, settings.musicOn);
 const input = new Input(settings.fireKeys);
 const renderer = new Renderer($<HTMLCanvasElement>('game'));
+const reviveClientId = getReviveClientId();
 /** Arena shape for the current round: landscape 7×5, or portrait 5×7 on tall phones. */
 let world: World = LANDSCAPE;
 const pickWorld = (): World => (isPortraitPhone() ? PORTRAIT : LANDSCAPE);
@@ -73,6 +78,7 @@ function syncTouch() {
 }
 
 interface Series {
+  reportId?: string;
   player: ModelId;
   round: number;
   wins: Record<ModelId, number>;
@@ -87,6 +93,7 @@ type Screen = 'select' | 'play';
 let screen: Screen = 'select';
 let selIndex = Math.max(0, MODELS.findIndex((m) => m.id === settings.lastModel));
 let series: Series | null = null;
+let reportingResume = 0;
 let game!: Game;
 let paused = false;
 let pausedByModal = false;
@@ -102,6 +109,10 @@ let resultTimer = -1;
 let attractTimer = -1;
 let lastCount = 0;
 let rebind: { index: number; btn: HTMLButtonElement } | null = null;
+let revivePollTimer = -1;
+let revivePollBusy = false;
+let pendingRevives = 0;
+let lastRevivePending = 0;
 
 const isLive = () => game.phase === 'countdown' || game.phase === 'playing' || game.phase === 'ending';
 
@@ -124,7 +135,8 @@ let challengeSeed = readChallengeSeed();
 const newSeries = (player: ModelId): Series => {
   const seed = challengeSeed ?? newSeed();
   challengeSeed = null; // only the first series after opening a challenge link replays it
-  return { player, round: 1, wins: zeroWins(), draws: 0, youWins: 0, youKills: 0, seed, done: 0 };
+  const reportId = !IS_PORTAL && import.meta.env.VITE_RANKINGS === 'true' ? globalThis.crypto?.randomUUID?.() : undefined;
+  return { reportId, player, round: 1, wins: zeroWins(), draws: 0, youWins: 0, youKills: 0, seed, done: 0 };
 };
 
 function makeGame(player: ModelId | null, attract: boolean) {
@@ -145,6 +157,9 @@ function makeGame(player: ModelId | null, attract: boolean) {
 function openSelect() {
   screen = 'select';
   series = null;
+  if (revivePollTimer >= 0) { clearTimeout(revivePollTimer); revivePollTimer = -1; }
+  pendingRevives = 0;
+  lastRevivePending = 0;
   paused = false;
   skipping = false;
   speedMult = 1;
@@ -191,6 +206,7 @@ function newRound() {
   sfx.track('battle');
   updateTopbar();
   startRound();
+  if (hasReviveActivity()) startRevivePolling();
 }
 
 function startRound() {
@@ -211,6 +227,21 @@ function handleRoundEnd(winner: number) {
   const w = winner >= 0 ? game.tanks[winner] : null;
 
   stats.rounds++;
+  if (!IS_PORTAL && import.meta.env.VITE_RANKINGS === 'true' && p && series.reportId && Date.now() >= reportingResume) {
+    void fetch('/api/rankings', {
+      method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        series: series.reportId, round: series.round, player: p.model.id, winner: w?.model.id ?? null,
+        difficulty: game.opts.difficulty, speed: game.opts.bulletSpeed, version: __ARENA_VERSION__,
+        tanks: game.tanks.map(tank => [tank.model.id, tank.kills, Math.round((tank.alive ? game.elapsed : tank.deathTime) * 1000)]),
+      }),
+    }).then(response => {
+      if (response.status === 429) {
+        const delay = response.headers.get('Retry-After') ?? '60';
+        reportingResume = Math.max(reportingResume, Date.now() + 60000, Number.isFinite(+delay) ? Date.now() + Number(delay) * 1000 : Date.parse(delay) || 0);
+      }
+    }).catch(() => undefined);
+  }
   series.done++;
   if (w) { stats.modelWins[w.model.id]++; series.wins[w.model.id]++; }
   else { stats.draws++; series.draws++; }
@@ -373,17 +404,18 @@ function processEvents(silent: boolean) {
 
 // ───────────────────────── modals ─────────────────────────
 interface ModalAction { label: string; cls?: string; primary?: boolean; onClick: (close: () => void) => void }
-interface ModalOpts { title: string; body: HTMLElement; actions?: ModalAction[]; wide?: boolean; dismissable?: boolean; onClose?: () => void }
+interface ModalOpts { title: string; body: HTMLElement; actions?: ModalAction[]; wide?: boolean; sheet?: boolean; dismissable?: boolean; onClose?: () => void }
 const modalStack: { close: () => void; primary?: () => void; dismissable: boolean }[] = [];
 
 function openModal(o: ModalOpts): () => void {
   if (screen === 'play' && isLive() && !paused) { paused = true; pausedByModal = true; input.clear(); }
   const dismissable = o.dismissable ?? true;
   const back = document.createElement('div');
-  back.className = 'modal-backdrop';
+  back.className = `modal-backdrop${o.sheet ? ' sheet' : ''}`;
   const m = document.createElement('div');
-  m.className = `modal ${o.wide ? 'modal-wide' : ''}`;
+  m.className = `modal ${o.wide ? 'modal-wide' : ''}${o.sheet ? ' sheet' : ''}`;
   m.setAttribute('role', 'dialog');
+  m.setAttribute('aria-modal', 'true');
   const head = document.createElement('div');
   head.className = 'modal-h';
   head.innerHTML = `<h2>${o.title}</h2>`;
@@ -430,6 +462,116 @@ function openModal(o: ModalOpts): () => void {
   $('modalRoot').append(back);
   modalStack.push(entry);
   return close;
+}
+
+function startRevivePolling() {
+  if (IS_PORTAL || revivePollTimer >= 0) return;
+  void pollRevives();
+}
+
+async function pollRevives() {
+  revivePollTimer = -1;
+  if (IS_PORTAL || screen !== 'play' || !series) return;
+  if (revivePollBusy) {
+    revivePollTimer = window.setTimeout(() => void pollRevives(), 10000);
+    return;
+  }
+  revivePollBusy = true;
+  try {
+    const status = await getReviveStatus(reviveClientId);
+    if (status) {
+      pendingRevives = status.pending;
+      const p = game.player;
+      if (pendingRevives > lastRevivePending && p?.alive) {
+        toast(pendingRevives === 1
+          ? 'A friend answered — a revive is ready for your next knock-out!'
+          : `${pendingRevives} revives ready — your friends have your back!`);
+      }
+      lastRevivePending = pendingRevives;
+      // A friend's click revives you while the round is still live. Once the
+      // round is over the credit is kept and spent on the next knock-out.
+      if (pendingRevives > 0 && p && !p.alive && (game.phase === 'playing' || game.phase === 'ending')) {
+        // Freeze the sim across the async spend. Otherwise the round could end
+        // while "use" is in flight, consuming the credit with no revive.
+        const wasPaused = paused;
+        paused = true;
+        let revived = false;
+        try {
+          const spent = await useReviveCredit(reviveClientId);
+          if (spent) {
+            pendingRevives = spent.pending;
+            lastRevivePending = spent.pending;
+          }
+          revived = !!spent?.used && game.revivePlayer(p.id);
+        } finally {
+          paused = wasPaused;
+        }
+        if (revived) {
+          resultVisible = false;
+          resultTimer = -1;
+          $('ovResult').classList.add('hidden');
+          skipping = false;
+          setSpeedButtons(1);
+          syncTouch();
+          toast('A friend got you back in! 🔥');
+        }
+      }
+    }
+  } finally {
+    revivePollBusy = false;
+    revivePollTimer = window.setTimeout(() => void pollRevives(), 10000);
+  }
+}
+
+function modelName(id: ModelId): string {
+  return MODELS.find((m) => m.id === id)?.name ?? 'An AI tank';
+}
+
+function openReviveLanding(title: string, desc: string, cta: string) {
+  const body = document.createElement('div');
+  body.className = 'defeat-prompt';
+  const p = document.createElement('p');
+  p.textContent = desc;
+  body.append(p);
+  openModal({ title, body, actions: [{ label: cta, primary: true, onClick: (close) => close() }] });
+}
+
+/** What the friend who opened a revive link sees once the claim is resolved. */
+function showReviveLanding(result: ReviveClaimResult) {
+  const killer = result.meta ? modelName(result.meta.killer) : 'An AI tank';
+  const player = result.meta ? modelName(result.meta.player) : 'tank';
+  switch (result.status) {
+    case 'claimed':
+      openReviveLanding(
+        'Revive delivered!',
+        `You just revived your friend's ${player} after ${killer} knocked it out. Now try the same maze — only 1 of 5 tanks gets out alive. Can you do better?`,
+        'Play the maze',
+      );
+      break;
+    case 'already':
+      openReviveLanding(
+        'This revive link was already used',
+        'The maze is still open. Only 1 of 5 tanks gets out alive — think you can do better?',
+        'Play the maze',
+      );
+      break;
+    case 'self':
+      openReviveLanding(
+        'That\'s your own revive link',
+        'Send it to a friend — their click brings you back into the arena.',
+        'Got it',
+      );
+      break;
+    case 'invalid':
+      toast('This revive link is invalid or has expired.');
+      break;
+    case 'rate_limited':
+      toast('Too many revive links opened — try again in a minute.');
+      break;
+    case 'offline':
+      toast('Couldn\'t reach the revive service. Reload to try again.');
+      break;
+  }
 }
 
 function seg<T extends string>(opts: [T, string, string?][], value: T, onChange: (v: T) => void): HTMLElement {
@@ -884,6 +1026,7 @@ document.addEventListener('visibilitychange', () => {
 // ───────────────────────── main loop ─────────────────────────
 let last = performance.now();
 let acc = 0;
+let visualTime = performance.now() / 1000;
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
@@ -921,7 +1064,10 @@ function frame(now: number) {
     if (attractTimer > 0) { attractTimer -= dt; if (attractTimer <= 0 && screen === 'select') makeGame(null, true); }
   }
   sfx.duck(paused);
-  renderer.draw(game, { playerId: game.player?.id ?? -1, time: now / 1000 });
+  // Pause also freezes the canvas clock: explosions, pickups and the death
+  // shake must not keep animating (or vibrating) behind a paused modal.
+  if (!paused) visualTime = now / 1000;
+  renderer.draw(game, { playerId: game.player?.id ?? -1, time: visualTime });
   hud();
   requestAnimationFrame(frame);
 }
@@ -960,8 +1106,8 @@ function openShare() {
   const hint = document.createElement('p');
   hint.className = 'share-hint';
   hint.textContent = s
-    ? 'Challenge link: friends who open it play the same 10 maps and spawns as your series.'
-    : 'Start a series to get a challenge link with your exact maps.';
+    ? 'Challenge friends with the same 10 maze seeds. Match screen orientation for the same layouts.'
+    : 'Start a series to share your maze seeds.';
   const socials = document.createElement('div');
   socials.className = 'share-socials';
   for (const sc of SOCIAL) {
@@ -1008,10 +1154,24 @@ initSmoothAnchors();
 renderScorebar();
 updatePadHint();
 if (IS_PORTAL) { $('commentsPanel').remove(); $('footLinks').remove(); $('btnShare').remove(); }
+if (IS_PORTAL) document.querySelectorAll('.website-only').forEach(section => section.remove());
 else mountComments($('commentsPanel'), new LocalCommentStore());
 openSelect();
+const incomingReviveToken = readReviveToken();
+if (incomingReviveToken) {
+  void claimReviveLink(incomingReviveToken, reviveClientId).then((result) => {
+    // Keep the token in the URL after a network / rate-limit failure so a
+    // reload can retry instead of silently losing the friend's credit.
+    if (result.status !== 'offline' && result.status !== 'rate_limited') {
+      const clean = new URL(location.href);
+      clean.searchParams.delete('revive');
+      history.replaceState(null, '', `${clean.pathname}${clean.search}${clean.hash}`);
+    }
+    showReviveLanding(result);
+  });
+}
 // Dev-only handle for local testing; stripped from production builds.
 if (import.meta.env.DEV) (window as unknown as { __arena: unknown }).__arena = { game: () => game, input };
-if (challengeSeed !== null) toast('Challenge accepted! Your next series uses your friend\'s 10 maps.');
+if (challengeSeed !== null) toast('Challenge accepted! Your next series uses your friend\'s maze seeds.');
 layout();
 requestAnimationFrame(frame);

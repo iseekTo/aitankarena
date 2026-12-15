@@ -39,17 +39,21 @@ export function readChallengeSeed(): number | null {
 export function shareText(d: ShareData): string {
   const s = d.series;
   if (s && s.done > 0 && s.youWins === 0) {
-    return `These AI tanks are brutal 💥 I'm playing ${MODELS.find((m) => m.id === s.player)!.name} in AI Tank Arena — can you win a round on my maps?`;
+    return `I got wiped out in ${s.done} straight rounds 💥 AI Tank Arena is brutal — can you survive my maze?`;
   }
   if (s && s.done > 0) {
-    return `I won ${s.youWins}/${s.done} rounds as ${MODELS.find((m) => m.id === s.player)!.name} in AI Tank Arena 💥 Same maps, can you beat me?`;
+    return `I survived ${s.youWins}/${s.done} rounds as ${MODELS.find((m) => m.id === s.player)!.name} 💥 Can you beat my AI Tank Arena run?`;
   }
   const y = d.stats.you;
   if (y.rounds > 0) {
     const rate = Math.round((y.wins / y.rounds) * 100);
-    return `${rate}% win rate, ${y.kills} kills in AI Tank Arena 💥 Can you beat GPT, Claude, DeepSeek, Gemini & Grok?`;
+    return `Only ${rate}% win rate and ${y.kills} kills so far 💥 Can you beat GPT, Claude, DeepSeek, Gemini & Grok?`;
   }
-  return 'AI Tank Arena — 5 AI tanks, ricochet bullets, one hit kills. Can you be the last tank standing? 💥';
+  return 'I just entered AI Tank Arena 💥 Five AI tanks, ricochet bullets, one hit kills — can you save my run?';
+}
+
+export function reviveShareText(killer: string): string {
+  return `${killer} got me again! 💥 Only 1 of 5 tanks survives this maze — click to revive me, then try it yourself.`;
 }
 
 /** Draws the share card. */

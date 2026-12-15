@@ -11,6 +11,8 @@
     "sim": "tsx scripts/sim.ts"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
+    "cf": "^1.1.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.1"

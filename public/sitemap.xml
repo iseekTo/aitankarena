@@ -2,44 +2,48 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://aitankarena.com/</loc>
-    <lastmod>2026-12-03</lastmod>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://aitankarena.com/fun-ai-benchmark-games.html</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://aitankarena.com/fun-ai-benchmark-games</loc>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://aitankarena.com/gpt-vs-claude-game.html</loc>
-    <lastmod>2026-12-11</lastmod>
+    <loc>https://aitankarena.com/gpt-vs-claude-game</loc>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://aitankarena.com/contact.html</loc>
-    <lastmod>2026-12-03</lastmod>
+    <loc>https://aitankarena.com/contact</loc>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://aitankarena.com/privacy.html</loc>
-    <lastmod>2026-12-03</lastmod>
+    <loc>https://aitankarena.com/privacy</loc>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.2</priority>
   </url>
   <url>
-    <loc>https://aitankarena.com/changelog.html</loc>
+    <loc>https://aitankarena.com/changelog</loc>
     <lastmod>2026-12-14</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://aitankarena.com/terms.html</loc>
-    <lastmod>2026-12-03</lastmod>
+    <loc>https://aitankarena.com/terms</loc>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.2</priority>
+  </url>
+  <url>
+    <loc>https://aitankarena.com/ai-tank-rankings</loc>
+    <lastmod>2026-12-14</lastmod>
   </url>
 </urlset>

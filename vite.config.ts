@@ -1,4 +1,7 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { cloudflare } from '@cloudflare/vite-plugin';
+import pkg from './package.json' with { type: 'json' };
+import { devApi } from './scripts/dev-api.mjs';
 
 /**
  * Injects site analytics into every HTML page of the self-hosted build.
@@ -43,13 +46,15 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   return {
     base: './',
-    plugins: [analytics(mode, env)],
-    build: {
+    define: { __ARENA_VERSION__: JSON.stringify(pkg.version) },
+    plugins: [analytics(mode, env), mode === 'worker' && cloudflare(), mode !== 'worker' && devApi()],
+    environments: { client: { build: {
       target: 'es2020',
       assetsInlineLimit: 0,
       rollupOptions: {
         input: {
           main: 'index.html',
+          ...(mode === 'crazygames' ? {} : { 'ai-tank-rankings': 'ai-tank-rankings.html' }),
           privacy: 'privacy.html',
           terms: 'terms.html',
           contact: 'contact.html',
@@ -59,6 +64,6 @@ export default defineConfig(({ mode }) => {
           'yandex_f3a7ee68df4d35a4': 'yandex_f3a7ee68df4d35a4.html',
         },
       },
-    },
+    } } },
   };
 });

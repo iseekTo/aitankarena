@@ -55,6 +55,7 @@
           </button>
           <div class="round-pill" id="roundPill">
             <span id="roundLabel">ROUND 1 / 10</span>
+            <b id="timeLeft" hidden>2:00.0</b>
           </div>
           <div class="topbar-end"><button class="chip hidden" id="btnMove" title="Toggle movement mode"></button></div>
         </div>
@@ -101,10 +102,19 @@
         </div>
 
         <aside class="side">
-          <section class="panel tanks-panel">
-            <div class="panel-h"><span>Tanks</span><small>last tank standing</small></div>
-            <ul class="tank-list" id="tankList"></ul>
-            <div class="time-left"><span>Time Left</span><b id="timeLeft">2:00.0</b></div>
+          <section class="panel tanks-panel" aria-label="Leaderboard">
+            <div class="panel-h"><span>Ranks</span><small>by wins</small></div>
+            <div class="lb-head">
+              <span>Player</span>
+              <span class="lb-wins">Wins
+                <button type="button" class="lb-hint" aria-describedby="winsHint">i
+                  <span class="lb-tip" id="winsHint" role="tooltip">Counted on this device only.</span>
+                </button>
+              </span>
+              <span>Rank</span>
+            </div>
+            <ul class="lb-list" id="rankList"></ul>
+            <p class="lb-status" id="rankStatus" role="status">Loading…</p>
           </section>
           <div class="spectate-bar hidden" id="spectateBar">
                 <span class="sb-text" id="spectateText">You were destroyed</span>

@@ -1,5 +1,6 @@
 import { onRequest as canonical } from './functions/_middleware.js';
 import { onRequest as rankings } from './functions/api/rankings.js';
+import { onRequest as leaderboard } from './functions/api/leaderboard.js';
 import { onRequest as invite } from './functions/api/revive.js';
 import { onRequest as claim } from './functions/api/revive/claim.js';
 import { onRequest as status } from './functions/api/revive/status.js';
@@ -8,6 +9,7 @@ import { hashToken, reviveCopy, validToken } from './functions/api/revive/_share
 
 const routes = new Map([
   ['/api/rankings', rankings],
+  ['/api/leaderboard', leaderboard],
   ['/api/revive', invite],
   ['/api/revive/claim', claim],
   ['/api/revive/status', status],

@@ -18,6 +18,7 @@ import {
 } from './revive';
 import { autoFullscreen, isPortraitPhone, rearmFullscreen, watchFullscreen } from './fullscreen';
 import { initSmoothAnchors } from './scrollto';
+import { mountLeaderboard } from './leaderboard';
 
 // ───────────────────────── helpers ─────────────────────────
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -149,7 +150,6 @@ function makeGame(player: ModelId | null, attract: boolean) {
     world,
   });
   if (attract) game.beginImmediately();
-  renderTankList();
   layout();
 }
 
@@ -258,6 +258,7 @@ function handleRoundEnd(winner: number) {
     }
   }
   saveStats(stats);
+  if (p && w === p) ranks.publish();
 
   if (p && w === p) { sfx.win(true); platform.happytime(); }
   else if (!w) sfx.draw();
@@ -669,7 +670,7 @@ function openSettings() {
       return frag;
     })(),
     hr(),
-    row('Data', 'Stored only in this browser',
+    row('Data', 'Saved in this browser',
       button('Reset series', 'btn btn-secondary btn-sm', () => {
         if (!series) { toast('Start a series first'); return; }
         series.wins = zeroWins(); series.round = 1; series.draws = 0; series.youWins = 0; series.youKills = 0;
@@ -679,7 +680,7 @@ function openSettings() {
       }),
       button('Clear records', 'btn btn-danger btn-sm', (b) => {
         if (!confirmClear) { confirmClear = true; b.textContent = 'Confirm?'; return; }
-        stats = defaultStats(); saveStats(stats); renderCards(); toast('All records cleared');
+        stats = defaultStats(); saveStats(stats); renderCards(); ranks.clear(); toast('All records cleared');
         b.textContent = 'Cleared';
       })),
   );
@@ -769,13 +770,6 @@ function renderSelectInfo() {
 }
 
 // ───────────────────────── HUD ─────────────────────────
-function renderTankList() {
-  $('tankList').innerHTML = game.tanks.map((t) => `
-    <li class="${t.isPlayer ? 'you' : ''}">${tankIcon(t.model, 22)}
-      <span class="tl-name" style="color:${t.model.light}">${t.model.name}</span>
-      <span class="tl-k">K0</span><span class="tl-status">ALIVE</span></li>`).join('');
-}
-
 function renderScorebar() {
   $('scorebar').innerHTML = MODELS.map((m) => `
     <div class="sb-slot" data-id="${m.id}" style="--c:${m.color}" title="Series wins">${tankIcon(m, 22)}<span class="sb-name" style="color:${m.light}">${m.name}</span><span class="sb-num">0</span></div>`).join('');
@@ -790,24 +784,11 @@ function hud() {
   const live = game.phase === 'playing' || game.phase === 'ending';
   const tl = fmtTime(game.timeLeft);
   const tEl = $('timeLeft');
-  setText(tEl, tl);
-  tEl.classList.toggle('low', live && game.timeLeft < 10);
+  const showClock = screen === 'play' && live;
+  tEl.hidden = !showClock;
+  if (showClock) setText(tEl, tl);
+  tEl.classList.toggle('low', showClock && game.timeLeft < 10);
   setText($('miniTime'), tl);
-
-
-  const lis = $('tankList').children;
-  game.tanks.forEach((t, i) => {
-    const li = lis[i] as HTMLElement | undefined;
-    if (!li) return;
-    const win = game.phase === 'over' && game.winner === t.id;
-    li.classList.toggle('out', !t.alive);
-    li.classList.toggle('win', win);
-    setText(li.querySelector('.tl-k') as HTMLElement, `K${t.kills}`);
-    const fx = t.berserk ? 'berserk' : t.phase ? 'phase' : t.stealth ? 'stealth' : null;
-    const st = li.querySelector('.tl-status') as HTMLElement;
-    setText(st, win ? 'WIN' : !t.alive ? 'OUT' : fx ? POWERS[fx].name : 'ALIVE');
-    st.style.color = t.alive && fx && !win ? POWERS[fx].color : '';
-  });
 
   const wins = series ? series.wins : stats.modelWins;
   const top = Math.max(...MODELS.map((m) => wins[m.id]));
@@ -824,13 +805,15 @@ function hud() {
   const bar = $('spectateBar');
   const showBar = screen === 'play' && live && !skipping && !paused && (!p || !p.alive);
   bar.classList.toggle('hidden', !showBar);
+  // Phones ignore Skip for 2 s so a stray tap cannot end the round. A mouse click is immediate.
+  const guardSkip = window.matchMedia('(pointer: coarse)').matches;
   if (showBar !== skipBarShown) {
     skipBarShown = showBar;
-    if (showBar) skipArmedAt = performance.now() + 2000;
+    if (showBar && guardSkip) skipArmedAt = performance.now() + 2000;
   }
-  // Looks like a normal button; it simply does not take taps for the first 2 s.
+  if (!guardSkip) skipArmedAt = 0;
   const skipBtn = $('btnSkip');
-  const armed = showBar && performance.now() < skipArmedAt;
+  const armed = guardSkip && showBar && performance.now() < skipArmedAt;
   skipBtn.classList.toggle('arming', armed);
   if (showBar) {
     let html = 'Watching 4 AIs';
@@ -1151,6 +1134,13 @@ void Promise.race([document.fonts?.ready ?? Promise.resolve(), new Promise((r) =
   requestAnimationFrame(() => document.documentElement.classList.add('ready'));
 });
 initSmoothAnchors();
+const ranks = mountLeaderboard({
+  list: $('rankList'),
+  status: $('rankStatus'),
+  wins: () => stats.you.wins,
+  streak: () => stats.you.bestStreak,
+  enabled: !IS_PORTAL,
+});
 renderScorebar();
 updatePadHint();
 if (IS_PORTAL) { $('commentsPanel').remove(); $('footLinks').remove(); $('btnShare').remove(); }

@@ -1,0 +1,13 @@
+---
+description: Add player-facing changes to the public update log
+alwaysApply: true
+---
+
+# Update log
+
+`changelog.html` is the public history of the game. When a change is something a player would notice — a feature, a balance tweak, or a fix — add it before you finish.
+
+- Put a new section above the current newest entry. Version is the next `v0.x`. Date is the UTC day it ships, in the same shape as the entries already there: `December 16, 2026`.
+- Update the "Last updated" line to that same date.
+- Write for players. One bullet per change, bold lead, then what they can see or do. Skip refactors, migrations, and internal files.
+- Do not add a log entry for a change that does not change play, the screen, or saved data.

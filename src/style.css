@@ -569,6 +569,16 @@ kbd {
 .lb-num { font-family: var(--display); font-size: 12px; }
 .lb-status { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 .lb-status[hidden] { display: none; }
+.lb-list:empty { display: none; }
+.tanks-panel:has(.lb-list:empty) .lb-head { display: none; }
+.tanks-panel:has(.lb-list:empty) .lb-status {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  text-align: center;
+}
 
 .pad-panel { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; }
 .pad { display: grid; grid-template: repeat(2, 40px) / repeat(3, 40px); gap: 5px; }

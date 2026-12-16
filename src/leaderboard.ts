@@ -1,4 +1,5 @@
 const PAGE_GAP = 16;
+const POLL_MS = 15_000;
 const KEY = 'ata.player.v1';
 const DROP_KEY = 'ata.player.drop.v1';
 
@@ -106,6 +107,7 @@ function paint(
 export function mountLeaderboard(opts: {
   list: HTMLElement;
   status: HTMLElement;
+  refreshBtn: HTMLElement;
   wins: () => number;
   streak: () => number;
   enabled: boolean;
@@ -115,6 +117,14 @@ export function mountLeaderboard(opts: {
   let next: number | null = 0;
   let busy = false;
   let job = 0;
+  let timer = 0;
+
+  const quiet = () => list.scrollTop > 0 || !!list.querySelector('input');
+  const schedule = () => {
+    clearTimeout(timer);
+    if (!opts.enabled) return;
+    timer = window.setTimeout(() => { void poll(); }, POLL_MS);
+  };
 
   const note = (text: string) => { status.textContent = text; status.hidden = !text; };
 
@@ -194,8 +204,16 @@ export function mountLeaderboard(opts: {
     } catch {
       if (ticket === job) note(list.children.length ? '' : 'Leaderboard unavailable.');
     } finally {
-      if (ticket === job) busy = false;
+      if (ticket === job) {
+        busy = false;
+        schedule();
+      }
     }
+  }
+
+  async function poll() {
+    if (document.hidden || quiet()) { schedule(); return; }
+    await reload();
   }
 
   async function loadMore() {
@@ -217,6 +235,41 @@ export function mountLeaderboard(opts: {
   }
 
   list.addEventListener('scroll', () => { void loadMore(); }, { passive: true });
+  const refreshBtn = opts.refreshBtn;
+  if (!opts.enabled) refreshBtn.hidden = true;
+  else {
+    let spinning = false;
+    let stopAfterTurn = false;
+    const icon = refreshBtn.querySelector('svg');
+    icon?.addEventListener('animationiteration', () => {
+      if (!stopAfterTurn) return;
+      spinning = false;
+      stopAfterTurn = false;
+      refreshBtn.classList.remove('spinning');
+    });
+    refreshBtn.addEventListener('click', () => {
+      if (spinning) return;
+      spinning = true;
+      stopAfterTurn = false;
+      refreshBtn.classList.add('spinning');
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      void reload().finally(() => {
+        stopAfterTurn = true;
+        if (reduced || !icon) {
+          spinning = false;
+          refreshBtn.classList.remove('spinning');
+        }
+      });
+    });
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!opts.enabled) return;
+    if (document.hidden) { clearTimeout(timer); return; }
+    void poll();
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (opts.enabled && event.persisted) void poll();
+  });
 
   if (!opts.enabled) note('Leaderboard is on the website.');
   else void (async () => {
@@ -225,6 +278,10 @@ export function mountLeaderboard(opts: {
   })();
 
   return {
+    refresh() {
+      if (!opts.enabled || document.hidden || quiet()) return;
+      void reload();
+    },
     publish() {
       if (!opts.enabled) return;
       void (async () => {

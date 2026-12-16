@@ -443,10 +443,23 @@ kbd {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   margin-bottom: 10px;
-  padding-left: 10px;
-  border-left: 4px solid var(--accent);
+  padding-left: 3px;
+  /* border-left: 4px solid var(--accent); */
 }
 .panel-h small { font-family: var(--body); font-size: 12px; color: var(--muted); letter-spacing: 0.08em; text-transform: lowercase; }
+.lb-title { display: inline-flex; align-items: center; gap: 8px; }
+.lb-refresh {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; padding: 0;
+  border: 0; background: transparent; color: var(--muted); cursor: pointer;
+}
+.lb-refresh svg { width: 15px; height: 15px; display: block; }
+.lb-refresh:hover { color: var(--text); }
+.lb-refresh.spinning svg { animation: lb-spin 1.2s linear infinite; }
+@keyframes lb-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .lb-refresh.spinning svg { animation: none; }
+}
 
 .you-panel { position: relative; overflow: hidden; }
 .you-panel::after {

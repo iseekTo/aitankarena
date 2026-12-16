@@ -154,8 +154,11 @@ function makeGame(player: ModelId | null, attract: boolean) {
 }
 
 // ───────────────────────── flow ─────────────────────────
+let returnedToSelect = false;
 function openSelect() {
   screen = 'select';
+  if (returnedToSelect) ranks.refresh();
+  returnedToSelect = true;
   series = null;
   if (revivePollTimer >= 0) { clearTimeout(revivePollTimer); revivePollTimer = -1; }
   pendingRevives = 0;
@@ -1137,6 +1140,7 @@ initSmoothAnchors();
 const ranks = mountLeaderboard({
   list: $('rankList'),
   status: $('rankStatus'),
+  refreshBtn: $('rankRefresh'),
   wins: () => stats.you.wins,
   streak: () => stats.you.bestStreak,
   enabled: !IS_PORTAL,

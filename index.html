@@ -103,7 +103,17 @@
 
         <aside class="side">
           <section class="panel tanks-panel" aria-label="Leaderboard">
-            <div class="panel-h"><span>Ranks</span><small>by wins</small></div>
+            <div class="panel-h">
+              <span class="lb-title">Ranks
+                <button type="button" class="lb-refresh" id="rankRefresh" aria-label="Refresh ranks">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M21 12a9 9 0 1 1-2.6-6.3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                    <path d="M21 4.5V9h-4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+              </span>
+              <!-- <small>by wins</small> -->
+            </div>
             <div class="lb-head">
               <span>Player</span>
               <span class="lb-wins">Wins

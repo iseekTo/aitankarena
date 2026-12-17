@@ -194,7 +194,6 @@ export function mountLeaderboard(opts: {
   async function reload() {
     const ticket = ++job;
     busy = true;
-    if (!list.children.length) note('Loading…');
     try {
       const page = await fetchPage(0, ticket);
       if (!page || ticket !== job) return;

@@ -584,7 +584,7 @@ kbd {
 .lb-status[hidden] { display: none; }
 .lb-list:empty { display: none; }
 .tanks-panel:has(.lb-list:empty) .lb-head { display: none; }
-.tanks-panel:has(.lb-list:empty) .lb-status {
+.tanks-panel:has(.lb-list:empty) .lb-status:not([hidden]) {
   flex: 1;
   display: flex;
   align-items: center;

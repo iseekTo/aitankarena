@@ -158,9 +158,32 @@ export function cardBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
   return new Promise((r) => canvas.toBlob((b) => r(b), 'image/png'));
 }
 
-export const SOCIAL: { id: string; label: string; url: (text: string, link: string) => string }[] = [
+const SOCIAL: { id: string; label: string; url: (text: string, link: string) => string }[] = [
   { id: 'x', label: 'X', url: (t, l) => `https://twitter.com/intent/tweet?text=${encodeURIComponent(t)}&url=${encodeURIComponent(l)}` },
   { id: 'reddit', label: 'Reddit', url: (t, l) => `https://www.reddit.com/submit?url=${encodeURIComponent(l)}&title=${encodeURIComponent(t)}` },
   { id: 'whatsapp', label: 'WhatsApp', url: (t, l) => `https://wa.me/?text=${encodeURIComponent(`${t} ${l}`)}` },
   { id: 'facebook', label: 'Facebook', url: (_t, l) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(l)}` },
 ];
+
+const socialMarks: Record<string, string> = {
+  x: '<path d="M3 3h5.5L21 21h-5.5zM3 21l7.6-8.7M13.4 9.7 20 3" stroke="currentColor" stroke-width="1.6" fill="none"/>',
+  facebook: '<path d="M14 23V13h3.4l.6-4H14V6.6c0-1.2.4-1.9 2.1-1.9H18V1.2C17.5 1.1 16.3 1 15 1c-3.3 0-5.4 2-5.4 5.5V9H6v4h3.6v10z"/>',
+  whatsapp: '<path d="M3 21l1.4-4.7a9.3 9.3 0 1 1 3.4 3.4Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 6.8c.5-.3 1.1-.2 1.3.3l1 2.3c.2.5-.4 1-.9 1.6.8 1.7 2.1 2.9 3.9 3.5l1.2-1.4c.3-.3 2.9 1 3 1.4.3 1.3-1 2.7-2.6 2.6-3.7-.3-8.4-4.6-8.3-8.1 0-.9.7-1.8 1.4-2.2"/>',
+  reddit: '<path d="m12 9 1.6-6 4.5 1" stroke="currentColor" stroke-width="1.5" fill="none"/><circle cx="19" cy="4" r="2"/><circle cx="3.5" cy="12" r="2.6"/><circle cx="20.5" cy="12" r="2.6"/><ellipse cx="12" cy="14.5" rx="9" ry="6.4"/><g fill="#ff4500"><circle cx="8.5" cy="13.5" r="1.5"/><circle cx="15.5" cy="13.5" r="1.5"/></g><path d="M9 17q3 2 6 0" stroke="#ff4500" stroke-width="1.3" fill="none"/>',
+};
+
+export function socialLinks(text: string, link: string, icons = false) {
+  const socials = document.createElement('div');
+  socials.className = 'share-socials';
+  for (const sc of SOCIAL) {
+    const a = document.createElement('a');
+    a.className = `soc soc-${sc.id}`;
+    a.href = sc.url(text, link);
+    a.target = '_blank';
+    a.rel = 'noopener';
+    if (icons) a.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${socialMarks[sc.id]}</svg>`;
+    a.append(sc.label);
+    socials.append(a);
+  }
+  return socials;
+}

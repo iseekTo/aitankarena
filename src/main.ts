@@ -1,4 +1,5 @@
 import './style.css';
+import { drawWin, shareWin } from './first-win';
 import {
   BULLET_SPEEDS, COUNTDOWN, DT, LANDSCAPE, MODELS, PORTRAIT, POWERS, ROUNDS_PER_SERIES,
   type BulletSpeedKey, type Difficulty, type ModelId, type MoveMode, type World,
@@ -11,7 +12,7 @@ import { DEFAULT_FIRE_KEYS, defaultStats, loadSettings, loadStats, saveSettings,
 import { ICONS, tankIcon } from './icons';
 import { LocalCommentStore, mountComments } from './comments';
 import { IS_PORTAL, platform } from './platform';
-import { SOCIAL, cardBlob, challengeUrl, drawCard, readChallengeSeed, shareText, type ShareData } from './share';
+import { socialLinks, cardBlob, challengeUrl, drawCard, readChallengeSeed, shareText, type ShareData } from './share';
 import {
   claimReviveLink, getReviveClientId, getReviveStatus, hasReviveActivity,
   readReviveToken, useReviveCredit, type ReviveClaimResult,
@@ -58,7 +59,9 @@ function toast(msg: string, who?: string, accent?: string) {
 
 // ───────────────────────── state ─────────────────────────
 const settings = loadSettings();
-let stats = loadStats();
+const demoTank = import.meta.env.DEV
+  ? MODELS.find(m => m.id === new URLSearchParams(location.search).get('firstWin')) : undefined;
+let stats = demoTank ? defaultStats() : loadStats();
 const sfx = new Sfx(settings.volume, settings.muted, settings.musicVolume, settings.musicOn);
 const input = new Input(settings.fireKeys);
 const renderer = new Renderer($<HTMLCanvasElement>('game'));
@@ -157,6 +160,7 @@ function makeGame(player: ModelId | null, attract: boolean) {
 let returnedToSelect = false;
 function openSelect() {
   screen = 'select';
+  if (import.meta.env.DEV && demoTank && returnedToSelect) { location.replace(location.pathname); return; }
   if (returnedToSelect) ranks.refresh();
   returnedToSelect = true;
   series = null;
@@ -260,6 +264,10 @@ function handleRoundEnd(winner: number) {
       else y.streak = 0;
     }
   }
+  if (p && w === p && stats.you.wins === 1) {
+    stats.firstWin = { round: stats.you.rounds, tank: p.model.id };
+    updateWinRecord();
+  }
   saveStats(stats);
   if (p && w === p) ranks.publish();
 
@@ -273,13 +281,26 @@ function showResult() {
   if (!series) return;
   const p = game.player;
   const w = game.winner >= 0 ? game.tanks[game.winner] : null;
+  const first = !IS_PORTAL && !!p && w === p && stats.firstWin?.round === stats.you.rounds;
+  $('resultBanner').classList.toggle('hidden', first);
+  $('winCard').classList.toggle('hidden', !first);
+  $('shareWin').classList.toggle('hidden', !first);
+  $('ovResult').classList.toggle('first-win', first);
+  $('btnNext').classList.toggle('btn-secondary', first);
+  if (!first) renderRoundBanner(p, w, series.round);
+  $('btnNext').innerHTML = series.round >= ROUNDS_PER_SERIES ? 'Series Results <kbd>Enter</kbd>' : 'Next Round <kbd>Enter</kbd>';
+  $('ovResult').classList.remove('hidden');
+  resultVisible = true;
+}
+
+function renderRoundBanner(p: Game['player'], w: Game['player'] | null, round: number) {
   const banner = $('resultBanner');
   banner.style.setProperty('--c', w ? w.model.color : '#5d6a8c');
   const kicker = $('resultKicker');
   kicker.className = 'result-kicker';
   if (p && w === p) { kicker.textContent = 'Victory!'; kicker.classList.add('victory'); }
   else if (p && w) { kicker.textContent = 'Defeated'; kicker.classList.add('defeat'); }
-  else kicker.textContent = `Round ${series.round} of ${ROUNDS_PER_SERIES}`;
+  else kicker.textContent = `Round ${round} of ${ROUNDS_PER_SERIES}`;
   $('resultTitle').textContent = w ? `${w.model.name} wins` : 'Draw';
   $('resultSub').textContent = w
     ? `${w.kills} kill${w.kills === 1 ? '' : 's'} · ${fmtTime(game.elapsed)}`
@@ -294,12 +315,10 @@ function showResult() {
     img.onload = () => { badge.textContent = ''; badge.append(img); };
     img.src = `./avatars/${w.model.id}.png`;
   }
-  $('btnNext').innerHTML = series.round >= ROUNDS_PER_SERIES ? 'Series Results <kbd>Enter</kbd>' : 'Next Round <kbd>Enter</kbd>';
-  $('ovResult').classList.remove('hidden');
-  resultVisible = true;
 }
 
 async function nextRound() {
+  if (import.meta.env.DEV && demoTank) { location.replace(location.pathname); return; }
   if (!series || !resultVisible) return;
   sfx.click();
   resultVisible = false;
@@ -683,7 +702,12 @@ function openSettings() {
       }),
       button('Clear records', 'btn btn-danger btn-sm', (b) => {
         if (!confirmClear) { confirmClear = true; b.textContent = 'Confirm?'; return; }
-        stats = defaultStats(); saveStats(stats); renderCards(); ranks.clear(); toast('All records cleared');
+        stats = defaultStats();
+        updateWinRecord();
+        if (!demoTank) saveStats(stats);
+        renderCards();
+        ranks.clear();
+        toast('All records cleared');
         b.textContent = 'Cleared';
       })),
   );
@@ -715,6 +739,20 @@ function openRecords() {
         <span class="bv">${stats.modelWins[m.id]}</span></div>`).join('')}
     </div>
     <div class="series-you">${stats.rounds} rounds played · ${stats.draws} draws · saved in this browser</div>`;
+  if (stats.firstWin && !IS_PORTAL) {
+    const button = $('winRecord').cloneNode(true) as HTMLElement;
+    button.removeAttribute('id');
+    button.onclick = openWinShare;
+    body.append(button);
+  }
+  if (!IS_PORTAL) {
+    body.prepend(button('View ranks', 'btn btn-sm btn-secondary', () => {
+      const panel = document.querySelector<HTMLElement>('.tanks-panel')!;
+      const side = panel.parentElement!;
+      openModal({ title: 'Leaderboard', body: panel, onClose: () => side.prepend(panel) });
+      ranks.refresh();
+    }));
+  }
   openModal({ title: 'Records', body });
 }
 
@@ -979,6 +1017,8 @@ window.addEventListener('keydown', (e) => {
   }
   if (isFormTarget(e.target)) return;
   if ((e.target as HTMLElement).closest?.('#below')) return;
+  if ((e.code === 'Enter' || e.code === 'Space') &&
+      (e.target as HTMLElement).closest?.('#shareWin, .win-record, .modal button')) return;
   if (modalStack.length) {
     const top = modalStack[modalStack.length - 1];
     if (e.code === 'Escape' && top.dismissable) top.close();
@@ -1059,6 +1099,28 @@ function frame(now: number) {
 }
 
 // ───────────────────────── share ─────────────────────────
+const winCanvas = $<HTMLCanvasElement>('winCard');
+let winImage: Promise<Blob | null> | undefined;
+function updateWinRecord() {
+  const win = stats.firstWin;
+  const record = $('winRecord');
+  record.classList.toggle('hidden', IS_PORTAL || !win);
+  winImage = undefined;
+  if (!win || IS_PORTAL) return;
+  record.innerHTML = ICONS.trophy + '<span>First win<small></small></span>' + ICONS.share;
+  record.querySelector('small')!.textContent = MODELS.find(m => m.id === win.tank)!.name + ' · Round ' + win.round;
+  winImage = drawWin(winCanvas, win);
+}
+
+async function openWinShare() {
+  const win = stats.firstWin;
+  if (!win || !winImage) return;
+  const dialog = shareWin(winCanvas, win, await winImage);
+  openModal({ title: 'Share my win', wide: true, ...dialog });
+}
+$('shareWin').insertAdjacentHTML('afterbegin', ICONS.share);
+$('shareWin').onclick = $('winRecord').onclick = openWinShare;
+
 function openShare() {
   sfx.click();
   const s = series;
@@ -1094,17 +1156,7 @@ function openShare() {
   hint.textContent = s
     ? 'Challenge friends with the same 10 maze seeds. Match screen orientation for the same layouts.'
     : 'Start a series to share your maze seeds.';
-  const socials = document.createElement('div');
-  socials.className = 'share-socials';
-  for (const sc of SOCIAL) {
-    const a = document.createElement('a');
-    a.className = `soc soc-${sc.id}`;
-    a.href = sc.url(text, link);
-    a.target = '_blank';
-    a.rel = 'noopener';
-    a.textContent = sc.label;
-    socials.append(a);
-  }
+  const socials = socialLinks(text, link);
   body.append(canvas, msg, linkRow, hint, socials);
 
   const actions = [
@@ -1138,6 +1190,7 @@ void Promise.race([document.fonts?.ready ?? Promise.resolve(), new Promise((r) =
 });
 initSmoothAnchors();
 const ranks = mountLeaderboard({
+  preview: !!demoTank,
   list: $('rankList'),
   status: $('rankStatus'),
   refreshBtn: $('rankRefresh'),
@@ -1151,6 +1204,24 @@ if (IS_PORTAL) { $('commentsPanel').remove(); $('footLinks').remove(); $('btnSha
 if (IS_PORTAL) document.querySelectorAll('.website-only').forEach(section => section.remove());
 else mountComments($('commentsPanel'), new LocalCommentStore());
 openSelect();
+if (import.meta.env.DEV && demoTank) {
+  screen = 'play';
+  series = newSeries(demoTank.id);
+  series.round = ROUNDS_PER_SERIES;
+  series.wins[demoTank.id] = 1;
+  $('selectScreen').classList.add('hidden');
+  makeGame(demoTank.id, false);
+  game.phase = 'over';
+  game.winner = game.player!.id;
+  for (const tank of game.tanks) tank.alive = tank === game.player;
+  stats.you.rounds = 30;
+  stats.you.wins = 1;
+  stats.firstWin = { round: 30, tank: demoTank.id };
+  updateTopbar();
+  showResult();
+  $('btnNext').textContent = 'Play now';
+}
+updateWinRecord();
 const incomingReviveToken = readReviveToken();
 if (incomingReviveToken) {
   void claimReviveLink(incomingReviveToken, reviveClientId).then((result) => {

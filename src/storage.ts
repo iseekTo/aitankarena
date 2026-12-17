@@ -12,11 +12,14 @@ export interface Settings {
   lastModel: ModelId;
 }
 
+export interface FirstWin { round: number; tank: ModelId }
+
 export interface Stats {
   modelWins: Record<ModelId, number>;
   rounds: number;
   draws: number;
   you: { rounds: number; wins: number; kills: number; deaths: number; streak: number; bestStreak: number };
+  firstWin?: FirstWin;
   series: number;
   seriesWon: number;
 }
@@ -64,6 +67,8 @@ export function loadStats(): Stats {
   if (!s) return d;
   return {
     ...d, ...s,
+    firstWin: s.firstWin && Number.isSafeInteger(s.firstWin.round) && s.firstWin.round > 0 &&
+      MODELS.some(m => m.id === s.firstWin?.tank) ? s.firstWin : undefined,
     modelWins: { ...d.modelWins, ...(s.modelWins ?? {}) },
     you: { ...d.you, ...(s.you ?? {}) },
   };

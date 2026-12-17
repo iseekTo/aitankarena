@@ -93,7 +93,7 @@ function paint(
     const rank = document.createElement('span');
     rank.className = 'lb-num';
     rank.textContent = String(startRank + index);
-    line.append(name, win, rank);
+    line.append(rank, name, win);
     return line;
   });
   if (replace) list.replaceChildren(...items);
@@ -102,7 +102,7 @@ function paint(
 
 /**
  * Side-panel leaderboard. The first request is one page of 10.
- * Further pages load only after the player scrolls the list.
+ * Load more when the panel has space or the player scrolls to the bottom.
  */
 export function mountLeaderboard(opts: {
   list: HTMLElement;
@@ -111,8 +111,17 @@ export function mountLeaderboard(opts: {
   wins: () => number;
   streak: () => number;
   enabled: boolean;
+  preview?: boolean;
 }) {
   const { list, status } = opts;
+  if (import.meta.env.DEV && opts.preview) {
+    const rows = ['Rex', 'Kaito', 'Max', 'Nova', 'Leo', 'Finn', 'York'].map((name, i) =>
+      ({ id: name, name, wins: [38, 26, 19, 13, 8, 2, 1][i], streak: 0 }));
+    const refresh = () => paint(list, rows, rows[6], 1, 1, true, () => {});
+    opts.refreshBtn.onclick = refresh;
+    refresh();
+    return { refresh, publish() {}, clear() {} };
+  }
   const mine = loadIdentity();
   let next: number | null = 0;
   let busy = false;
@@ -206,6 +215,7 @@ export function mountLeaderboard(opts: {
       if (ticket === job) {
         busy = false;
         schedule();
+        if (list.children.length) void loadMore();
       }
     }
   }
@@ -216,7 +226,7 @@ export function mountLeaderboard(opts: {
   }
 
   async function loadMore() {
-    if (!opts.enabled || busy || next === null || list.scrollTop <= 0) return;
+    if (!opts.enabled || busy || next === null || !list.clientHeight || !list.children.length) return;
     if (list.scrollTop + list.clientHeight < list.scrollHeight - PAGE_GAP) return;
     const ticket = job;
     const offset = next;
@@ -226,6 +236,7 @@ export function mountLeaderboard(opts: {
       if (!page || ticket !== job) return;
       paint(list, page.rows, mine, opts.wins(), offset + 1, false, beginRename);
       next = page.next;
+      if (page.rows.length) requestAnimationFrame(() => void loadMore());
     } catch {
       if (ticket === job) note('Could not load more.');
     } finally {
@@ -233,6 +244,7 @@ export function mountLeaderboard(opts: {
     }
   }
 
+  new ResizeObserver(() => void loadMore()).observe(list);
   list.addEventListener('scroll', () => { void loadMore(); }, { passive: true });
   const refreshBtn = opts.refreshBtn;
   if (!opts.enabled) refreshBtn.hidden = true;

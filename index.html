@@ -82,7 +82,11 @@
                   <div class="result-sub" id="resultSub"></div>
                   <div class="win-badge hidden" id="winBadge" aria-hidden="true"></div>
                 </div>
-                <button class="btn btn-lg result-next" id="btnNext">Next Round <kbd>Enter</kbd></button>
+                <canvas id="winCard" class="hidden" role="img"></canvas>
+                <div class="result-actions">
+                  <button class="btn hidden" id="shareWin">Share my win</button>
+                  <button class="btn btn-lg result-next" id="btnNext">Next Round <kbd>Enter</kbd></button>
+                </div>
               </div>
 
               <div class="ov ov-pause hidden" id="ovPause">
@@ -115,16 +119,16 @@
               <!-- <small>by wins</small> -->
             </div>
             <div class="lb-head">
-              <span>Player</span>
+              <span>Rank</span><span>Player</span>
               <span class="lb-wins">Wins
                 <button type="button" class="lb-hint" aria-describedby="winsHint">i
                   <span class="lb-tip" id="winsHint" role="tooltip">Counted on this device only.</span>
                 </button>
               </span>
-              <span>Rank</span>
             </div>
             <ul class="lb-list" id="rankList"></ul>
             <p class="lb-status" id="rankStatus" role="status" hidden></p>
+            <button class="win-record hidden" id="winRecord" aria-label="Share your first win"></button>
           </section>
           <div class="spectate-bar hidden" id="spectateBar">
                 <span class="sb-text" id="spectateText">You were destroyed</span>

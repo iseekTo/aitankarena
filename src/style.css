@@ -1,3 +1,30 @@
+/* Latin WOFF2: Google Fonts Rajdhani v17 / Russo One v18, Fontsource 5.3.1 for Rajdhani 500.
+   Embed the three picker faces to avoid a late font swap. */
+@font-face {
+  font-family: 'Rajdhani';
+  font-weight: 500;
+  font-display: optional;
+  src: url('./fonts/rajdhani-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Rajdhani';
+  font-weight: 600;
+  font-display: block;
+  src: url('./fonts/rajdhani-latin-600-normal.woff2?inline') format('woff2');
+}
+@font-face {
+  font-family: 'Rajdhani';
+  font-weight: 700;
+  font-display: block;
+  src: url('./fonts/rajdhani-latin-700-normal.woff2?inline') format('woff2');
+}
+@font-face {
+  font-family: 'Russo One';
+  font-weight: 400;
+  font-display: block;
+  src: url('./fonts/russo-one-latin-400-normal.woff2?inline') format('woff2');
+}
+
 :root {
   --bg: #0b1020;
   --bg2: #10172b;
@@ -494,6 +521,19 @@ kbd {
 .you-spectate { font-family: var(--display); font-size: 18px; letter-spacing: 0.06em; display: flex; align-items: center; gap: 8px; color: var(--muted); }
 
 .tanks-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.lb-periods:not([hidden]) {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
+  padding: 3px; margin-bottom: 10px; border-radius: 9px; background: #0c1325;
+}
+.lb-periods button {
+  min-height: 29px; border: 0; border-radius: 6px; padding: 0;
+  background: transparent; color: #a9b7d5; font: 700 15px var(--body);
+}
+.lb-periods button:hover { color: white; background: var(--panel2); }
+.lb-periods button[aria-pressed="true"] {
+  color: #291a02; background: linear-gradient(#ffdb69, var(--accent2));
+  box-shadow: inset 0 1px 0 #ffeca4;
+}
 .lb-head, .lb-row {
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr) 50px;
@@ -665,6 +705,11 @@ kbd {
   padding: 16px;
 }
 .select-inner { width: min(1180px, 100%); display: flex; flex-direction: column; align-items: center; gap: 16px; margin-block: auto; }
+/* Keep the unmeasured arena behind the picker out of the first paint.
+   The placeholder still reserves the settings row at narrow widths. */
+.app:has(> .select[inert]) > :not(.select),
+.select[inert] .select-diff,
+.select[inert] .card-wins { visibility: hidden; }
 .select-head { text-align: center; }
 .logo {
   margin: 0;
@@ -736,7 +781,7 @@ kbd {
 .stat-bar i { flex: 1; height: 7px; border-radius: 2px; background: #26304d; }
 .stat-bar i.f { background: var(--c); box-shadow: 0 0 6px color-mix(in srgb, var(--c) 60%, transparent); }
 .card-wins { font-size: 12px; letter-spacing: 0.12em; color: var(--muted); margin-top: 4px; }
-.card-wins b { color: var(--text); }
+.card-wins b { display: inline-block; min-width: 1ch; color: var(--text); }
 .card-ribbon {
   position: absolute; top: 12px; right: -30px;
   transform: rotate(35deg);

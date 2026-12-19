@@ -27,17 +27,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Tank Arena" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Russo+One&display=swap" rel="stylesheet" />
-    <!-- Critical: paint the dark game background immediately and keep the UI hidden
-         until the stylesheet + fonts are in, so a refresh never flashes unstyled HTML. -->
-    <style>
-      html { background: #0b1020; }
-      body { margin: 0; background: #0b1020; opacity: 0; }
-      html.ready body { opacity: 1; transition: opacity 0.18s ease-out; }
-    </style>
-    <noscript><style>body { opacity: 1 !important; }</style></noscript>
+    <style>html { background: #0b1020; }</style>
+    <link rel="stylesheet" href="./src/style.css" />
     <script type="text/javascript">
       (function(c,l,a,r,i,t,y){
         c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
@@ -116,13 +107,17 @@
                   </svg>
                 </button>
               </span>
-              <!-- <small>by wins</small> -->
+            </div>
+            <div class="lb-periods" id="rankPeriods" role="group" aria-label="Rank by wins">
+              <button type="button" data-period="today" aria-pressed="false" title="Today since 00:00 UTC">Today</button>
+              <button type="button" data-period="week" aria-pressed="false" title="This week since Monday 00:00 UTC">Week</button>
+              <button type="button" data-period="all" aria-pressed="true" title="All time">All</button>
             </div>
             <div class="lb-head">
               <span>Rank</span><span>Player</span>
               <span class="lb-wins">Wins
                 <button type="button" class="lb-hint" aria-describedby="winsHint">i
-                  <span class="lb-tip" id="winsHint" role="tooltip">Counted on this device only.</span>
+                  <span class="lb-tip" id="winsHint" role="tooltip">Wins on this device. Days start at 00:00 UTC. Weeks start on Monday.</span>
                 </button>
               </span>
             </div>
@@ -160,19 +155,19 @@
         <button class="touch-fire" id="touchFire">FIRE</button>
       </div>
 
-      <div class="select hidden" id="selectScreen">
+      <div class="select" id="selectScreen" inert>
         <div class="select-inner">
           <div class="select-head">
             <h1 class="logo"><span class="logo-ai">AI</span> TANK ARENA</h1>
             <p class="tagline">5 AIs · 1 arena · one hit kills · last tank standing</p>
           </div>
           <div class="select-label">Choose your tank</div>
-          <div class="cards" id="cards"></div>
+          <div class="cards" id="cards"><!-- tank-cards --></div>
           <div class="select-actions">
             <button class="btn btn-xl" id="btnDeploy">Deploy <kbd>Enter</kbd></button>
           </div>
           <div class="select-foot">
-            <span class="select-diff" id="selectDiff"></span>
+            <span class="select-diff" id="selectDiff">Bots <b>normal</b> · Bullets <b>slow</b> · 10-round series</span>
             <button class="link-btn" id="btnSelRecords">Records</button>
             <button class="link-btn" id="btnSelSettings">Settings</button>
             <a class="link-btn" href="#howto">How to play ↓</a>

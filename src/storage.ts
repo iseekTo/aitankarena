@@ -20,6 +20,7 @@ export interface Stats {
   draws: number;
   you: { rounds: number; wins: number; kills: number; deaths: number; streak: number; bestStreak: number };
   firstWin?: FirstWin;
+  winDays: Record<string, number>;
   series: number;
   seriesWon: number;
 }
@@ -36,7 +37,7 @@ export const defaultSettings = (): Settings => ({
 
 export const defaultStats = (): Stats => ({
   modelWins: Object.fromEntries(MODELS.map((m) => [m.id, 0])) as Record<ModelId, number>,
-  rounds: 0, draws: 0,
+  rounds: 0, draws: 0, winDays: {},
   you: { rounds: 0, wins: 0, kills: 0, deaths: 0, streak: 0, bestStreak: 0 },
   series: 0, seriesWon: 0,
 });
@@ -61,12 +62,21 @@ export function loadSettings(): Settings {
 }
 export const saveSettings = (s: Settings) => write(SETTINGS_KEY, s);
 
+// Seven UTC days cover the current calendar week, including unsynced wins.
+export function recentWins(days: Record<string, number> = {}, now = Date.now()) {
+  const from = new Date(now - 6 * 86400000).toISOString().slice(0, 10);
+  const today = new Date(now).toISOString().slice(0, 10);
+  return Object.fromEntries(Object.entries(days ?? {}).filter(([day, count]) =>
+    day >= from && day <= today && /^\d{4}-\d\d-\d\d$/.test(day) && Number.isSafeInteger(count) && count > 0));
+}
+
 export function loadStats(): Stats {
   const d = defaultStats();
   const s = read<Stats>(STATS_KEY);
   if (!s) return d;
   return {
     ...d, ...s,
+    winDays: recentWins(s.winDays),
     firstWin: s.firstWin && Number.isSafeInteger(s.firstWin.round) && s.firstWin.round > 0 &&
       MODELS.some(m => m.id === s.firstWin?.tank) ? s.firstWin : undefined,
     modelWins: { ...d.modelWins, ...(s.modelWins ?? {}) },

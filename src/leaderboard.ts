@@ -60,7 +60,6 @@ function paint(
   list: HTMLElement,
   rows: RankRow[],
   mine: Identity,
-  wins: number,
   startRank: number,
   replace: boolean,
   onRename: (handle: HTMLElement) => void,
@@ -89,7 +88,7 @@ function paint(
     }
     const win = document.createElement('span');
     win.className = 'lb-num';
-    win.textContent = String(you ? wins : row.wins);
+    win.textContent = String(row.wins);
     const rank = document.createElement('span');
     rank.className = 'lb-num';
     rank.textContent = String(startRank + index);
@@ -108,16 +107,39 @@ export function mountLeaderboard(opts: {
   list: HTMLElement;
   status: HTMLElement;
   refreshBtn: HTMLElement;
+  periods: HTMLElement;
   wins: () => number;
+  winDays: () => Record<string, number>;
   streak: () => number;
   enabled: boolean;
   preview?: boolean;
 }) {
-  const { list, status } = opts;
+  const { list, status, periods } = opts;
+  let period = 'all';
+  periods.hidden = !opts.enabled;
+  function bindPeriods(refresh: () => void) {
+    const buttons = periods.querySelectorAll<HTMLButtonElement>('button[data-period]');
+    for (const button of buttons) {
+      button.onclick = () => {
+        if (button.dataset.period === period) return;
+        period = button.dataset.period!;
+        for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+        list.replaceChildren();
+        list.scrollTop = 0;
+        status.hidden = true;
+        refresh();
+      };
+    }
+  }
   if (import.meta.env.DEV && opts.preview) {
-    const rows = ['Rex', 'Kaito', 'Max', 'Nova', 'Leo', 'Finn', 'York'].map((name, i) =>
-      ({ id: name, name, wins: [38, 26, 19, 13, 8, 2, 1][i], streak: 0 }));
-    const refresh = () => paint(list, rows, rows[6], 1, 1, true, () => {});
+    const refresh = () => {
+      const wins = period === 'today' ? [3, 2, 0, 1, 0, 0, 1] :
+        period === 'week' ? [12, 7, 5, 4, 3, 0, 1] : [38, 26, 19, 13, 8, 2, 1];
+      const rows = ['Rex', 'Kaito', 'Max', 'Nova', 'Leo', 'Finn', 'York'].map((name, i) =>
+        ({ id: name, name, wins: wins[i], streak: 0 }));
+      paint(list, rows.filter(row => row.wins), rows[6], 1, true, () => {});
+    };
+    bindPeriods(refresh);
     opts.refreshBtn.onclick = refresh;
     refresh();
     return { refresh, publish() {}, clear() {} };
@@ -187,14 +209,14 @@ export function mountLeaderboard(opts: {
     const response = await fetch('/api/leaderboard', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: mine.id, name: mine.name, wins, streak: Math.min(opts.streak(), wins) }),
+      body: JSON.stringify({ id: mine.id, name: mine.name, wins, winDays: opts.winDays(), streak: Math.min(opts.streak(), wins) }),
     });
     if (response.ok && wins === 0) localStorage.removeItem(DROP_KEY);
     if (!response.ok) throw new Error(String(response.status));
   }
 
   async function fetchPage(offset: number, ticket: number): Promise<Page | null> {
-    const response = await fetch(`/api/leaderboard?offset=${offset}`);
+    const response = await fetch(`/api/leaderboard?period=${period}&offset=${offset}`);
     if (ticket !== job) return null;
     if (!response.ok) throw new Error(String(response.status));
     return response.json() as Promise<Page>;
@@ -206,9 +228,11 @@ export function mountLeaderboard(opts: {
     try {
       const page = await fetchPage(0, ticket);
       if (!page || ticket !== job) return;
-      paint(list, page.rows, mine, opts.wins(), 1, true, beginRename);
+      paint(list, page.rows, mine, 1, true, beginRename);
       next = page.next;
-      note(page.rows.length ? '' : 'No wins on the board yet.');
+      const empty = period === 'today' ? 'No wins yet today.' :
+        period === 'week' ? 'No wins yet this week.' : 'No wins on the board yet.';
+      note(page.rows.length ? '' : empty);
     } catch {
       if (ticket === job) note(list.children.length ? '' : 'Leaderboard unavailable.');
     } finally {
@@ -234,7 +258,7 @@ export function mountLeaderboard(opts: {
     try {
       const page = await fetchPage(offset, ticket);
       if (!page || ticket !== job) return;
-      paint(list, page.rows, mine, opts.wins(), offset + 1, false, beginRename);
+      paint(list, page.rows, mine, offset + 1, false, beginRename);
       next = page.next;
       if (page.rows.length) requestAnimationFrame(() => void loadMore());
     } catch {
@@ -249,6 +273,7 @@ export function mountLeaderboard(opts: {
   const refreshBtn = opts.refreshBtn;
   if (!opts.enabled) refreshBtn.hidden = true;
   else {
+    bindPeriods(reload);
     let spinning = false;
     let stopAfterTurn = false;
     const icon = refreshBtn.querySelector('svg');

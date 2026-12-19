@@ -1,7 +1,29 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import pkg from './package.json' with { type: 'json' };
+import { MODELS } from './src/config.ts';
+import { tankIcon } from './src/icons.ts';
 import { devApi } from './scripts/dev-api.mjs';
+
+// Render the picker before the game bundle loads, using the same models as the game.
+function tankPicker(): Plugin {
+  const cards = MODELS.map((m, i) => `
+    <button class="card" style="--c:${m.color}" data-i="${i}">
+      <span class="card-top">${tankIcon(m, 56)}</span><span class="card-ribbon">SELECTED</span>
+      <span class="card-name">${m.name}</span><span class="card-tag">${m.tag}</span>
+      <span class="card-desc">${m.desc}</span>
+      <span class="card-wins">All-time wins <b>0</b></span>
+    </button>`).join('');
+  return {
+    name: 'tank-picker',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        return html.replace('<!-- tank-cards -->', cards);
+      },
+    },
+  };
+}
 
 /**
  * Injects site analytics into every HTML page of the self-hosted build.
@@ -47,7 +69,7 @@ export default defineConfig(({ mode }) => {
   return {
     base: './',
     define: { __ARENA_VERSION__: JSON.stringify(pkg.version) },
-    plugins: [analytics(mode, env), mode === 'worker' && cloudflare(), mode !== 'worker' && devApi()],
+    plugins: [tankPicker(), analytics(mode, env), mode === 'worker' && cloudflare(), mode !== 'worker' && devApi()],
     environments: { client: { build: {
       target: 'es2020',
       assetsInlineLimit: 0,

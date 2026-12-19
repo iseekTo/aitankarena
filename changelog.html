@@ -7,9 +7,6 @@
     <meta name="description" content="Everything that changed in AI Tank Arena: portrait mode, fullscreen, spectator controls, fixes and more." />
     <link rel="canonical" href="https://aitankarena.com/changelog" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Russo+One&display=swap" rel="stylesheet" />
     <style>html, body { background: #0b1020; margin: 0; }</style>
     <link rel="stylesheet" href="./src/style.css" />
     <link rel="stylesheet" href="./src/pages.css" />
@@ -22,10 +19,19 @@
       </header>
       <main class="panel page-doc">
         <h1>Update Log</h1>
-        <p class="updated">Last updated: December 17, 2026</p>
+        <p class="updated">Last updated: December 19, 2026</p>
 
         <p>AI Tank Arena has been online at <a href="./">aitankarena.com</a> since December 3, 2026. It is a free browser game: five scripted AI tanks — GPT, Claude, DeepSeek, Gemini and Grok — fight in a randomly generated ricochet maze where one hit kills, and a series runs ten rounds. No download, no account; your record is stored in this browser.</p>
-        <p>This page is the game's public history: every feature, balance tweak and fix we shipped, newest first, with the date it went live. Dates are UTC.</p>
+        <p>Updates appear newest first. Release dates are in UTC.</p>
+
+        <section class="log-entry" id="v0-11">
+          <h2><span class="log-ver">v0.11</span> <time datetime="2026-12-19">December 19, 2026</time></h2>
+          <ul>
+            <li><b>See the tanks sooner.</b> All five tank cards appear while the game loads. The page reserves space for your saved settings and win counts so the controls stay in place.</li>
+            <li><b>Fewer delays on slow connections.</b> The site now serves its own fonts. The tank selection screen gets its fonts with the page styles, saving a trip to Google Fonts.</li>
+            <li><b>Compare recent wins.</b> Switch between Today, Week and All in Ranks. Days start at midnight UTC and weeks start on Monday. Earlier wins without dates still count toward All.</li>
+          </ul>
+        </section>
 
         <section class="log-entry" id="v0-10">
           <h2><span class="log-ver">v0.10</span> <time datetime="2026-12-17">December 17, 2026</time></h2>

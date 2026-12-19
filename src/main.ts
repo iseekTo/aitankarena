@@ -1,4 +1,3 @@
-import './style.css';
 import { drawWin, shareWin } from './first-win';
 import {
   BULLET_SPEEDS, COUNTDOWN, DT, LANDSCAPE, MODELS, PORTRAIT, POWERS, ROUNDS_PER_SERIES,
@@ -8,7 +7,7 @@ import { EMPTY_INPUT, Game } from './game';
 import { Renderer } from './render';
 import { Sfx } from './audio';
 import { Input, isFormTarget, keyLabel, MOVE_CODES } from './input';
-import { DEFAULT_FIRE_KEYS, defaultStats, loadSettings, loadStats, saveSettings, saveStats } from './storage';
+import { DEFAULT_FIRE_KEYS, defaultStats, loadSettings, loadStats, recentWins, saveSettings, saveStats } from './storage';
 import { ICONS, tankIcon } from './icons';
 import { LocalCommentStore, mountComments } from './comments';
 import { IS_PORTAL, platform } from './platform';
@@ -178,6 +177,7 @@ function openSelect() {
   syncTouch();
   makeGame(null, true);
   renderCards();
+  $('selectScreen').removeAttribute('inert');
   updateTopbar();
   platform.gameplayStop();
 }
@@ -260,8 +260,13 @@ function handleRoundEnd(winner: number) {
       y.rounds++;
       y.kills += p.kills;
       if (!p.alive) y.deaths++;
-      if (w === p) { y.wins++; y.streak++; y.bestStreak = Math.max(y.bestStreak, y.streak); }
-      else y.streak = 0;
+      if (w === p) {
+        y.wins++; y.streak++; y.bestStreak = Math.max(y.bestStreak, y.streak);
+        const now = Date.now();
+        const day = new Date(now).toISOString().slice(0, 10);
+        stats.winDays = recentWins(stats.winDays, now);
+        stats.winDays[day] = (stats.winDays[day] ?? 0) + 1;
+      } else y.streak = 0;
     }
   }
   if (p && w === p && stats.you.wins === 1) {
@@ -790,13 +795,10 @@ function updatePadHint() {
 
 // ───────────────────────── select screen ─────────────────────────
 function renderCards() {
-  $('cards').innerHTML = MODELS.map((m, i) => `
-    <button class="card ${i === selIndex ? 'sel' : ''}" style="--c:${m.color}" data-i="${i}">
-      <span class="card-top">${tankIcon(m, 56)}</span><span class="card-ribbon">SELECTED</span>
-      <span class="card-name">${m.name}</span><span class="card-tag">${m.tag}</span>
-      <span class="card-desc">${m.desc}</span>
-      <span class="card-wins">All-time wins <b>${stats.modelWins[m.id]}</b></span>
-    </button>`).join('');
+  document.querySelectorAll<HTMLElement>('#cards .card').forEach((card, i) => {
+    card.classList.toggle('sel', i === selIndex);
+    card.querySelector('.card-wins b')!.textContent = String(stats.modelWins[MODELS[i].id]);
+  });
   renderSelectInfo();
 }
 
@@ -1018,7 +1020,7 @@ window.addEventListener('keydown', (e) => {
   if (isFormTarget(e.target)) return;
   if ((e.target as HTMLElement).closest?.('#below')) return;
   if ((e.code === 'Enter' || e.code === 'Space') &&
-      (e.target as HTMLElement).closest?.('#shareWin, .win-record, .modal button')) return;
+      (e.target as HTMLElement).closest?.('#shareWin, .win-record, .modal button, .lb-periods button')) return;
   if (modalStack.length) {
     const top = modalStack[modalStack.length - 1];
     if (e.code === 'Escape' && top.dismissable) top.close();
@@ -1184,17 +1186,15 @@ function openShare() {
 }
 
 // ───────────────────────── boot ─────────────────────────
-// Reveal the page only once styles are applied and the game fonts are ready (max 1.5 s wait).
-void Promise.race([document.fonts?.ready ?? Promise.resolve(), new Promise((r) => setTimeout(r, 1500))]).then(() => {
-  requestAnimationFrame(() => document.documentElement.classList.add('ready'));
-});
 initSmoothAnchors();
 const ranks = mountLeaderboard({
   preview: !!demoTank,
   list: $('rankList'),
   status: $('rankStatus'),
   refreshBtn: $('rankRefresh'),
+  periods: $('rankPeriods'),
   wins: () => stats.you.wins,
+  winDays: () => stats.winDays,
   streak: () => stats.you.bestStreak,
   enabled: !IS_PORTAL,
 });

@@ -84,6 +84,7 @@ export default defineConfig(({ mode }) => {
           'fun-ai-benchmark-games': 'fun-ai-benchmark-games.html',
           'gpt-vs-claude-game': 'gpt-vs-claude-game.html',
           'yandex_f3a7ee68df4d35a4': 'yandex_f3a7ee68df4d35a4.html',
+          'naver2687373f4597cab1a15d26c90ff3f688': 'naver2687373f4597cab1a15d26c90ff3f688.html',
         },
       },
     } } },

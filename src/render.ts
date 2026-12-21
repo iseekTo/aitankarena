@@ -1,5 +1,11 @@
 import { BULLET_R, COUNTDOWN, LANDSCAPE, MUZZLE_DIST, POWER_DURATION, POWERS, type PowerKind, type World } from './config';
-import type { Game, Particle, Pickup, Tank } from './game';
+import type { Bullet, Game, Particle, Pickup, Tank } from './game';
+
+// Replays render a passive snapshot with no physics, AI or event queue.
+export type Scene = Pick<Game, 'world' | 'walls' | 'maze' | 'shake' | 'decals' | 'tanks' |
+  'phase' | 'pickups' | 'particles' | 'floaters' | 'countdownT' | 'elapsed'> & {
+  bullets: Pick<Bullet, 'x' | 'y' | 'dx' | 'dy' | 'color' | 'dark' | 'phase'>[];
+};
 
 export interface View {
   playerId: number; // -1 when spectating
@@ -34,7 +40,7 @@ export class Renderer {
     this.floorKey = '';
   }
 
-  private buildFloor(g: Game) {
+  private buildFloor(g: Scene) {
     const W = this.world.w, H = this.world.h;
     const key = `${W}x${H}:${g.maze.seed}:${this.canvas.width}`;
     if (key === this.floorKey && this.floor) return;
@@ -77,7 +83,7 @@ export class Renderer {
     this.floor = c;
   }
 
-  draw(g: Game, v: View) {
+  draw(g: Scene, v: View) {
     const W = g.world.w, H = g.world.h;
     const ctx = this.ctx;
     this.buildFloor(g);
@@ -173,7 +179,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  private drawSpawnMarkers(g: Game, v: View) {
+  private drawSpawnMarkers(g: Scene, v: View) {
     const ctx = this.ctx;
     for (const t of g.tanks) {
       const p = (v.time * 1.2 + t.id * 0.25) % 1;
@@ -297,7 +303,7 @@ export class Renderer {
     }
   }
 
-  private drawFloaters(g: Game) {
+  private drawFloaters(g: Scene) {
     const ctx = this.ctx;
     ctx.font = '16px "Russo One", Impact, sans-serif';
     ctx.textAlign = 'center';
@@ -386,7 +392,7 @@ export class Renderer {
     ctx.globalAlpha = 1;
   }
 
-  private drawCountdown(g: Game) {
+  private drawCountdown(g: Scene) {
     const seg = COUNTDOWN / 3;
     const n = Math.max(1, Math.ceil(g.countdownT / seg));
     const f = (g.countdownT % seg) / seg; // 1 → 0

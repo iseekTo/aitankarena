@@ -1,3 +1,5 @@
+import { Recorder, keep, keepVictory, death, type Replay } from './replay';
+import { watch } from './replay-ui';
 import { drawWin, shareWin } from './first-win';
 import {
   BULLET_SPEEDS, COUNTDOWN, DT, LANDSCAPE, MODELS, PORTRAIT, POWERS, ROUNDS_PER_SERIES,
@@ -142,7 +144,37 @@ const newSeries = (player: ModelId): Series => {
   return { reportId, player, round: 1, wins: zeroWins(), draws: 0, youWins: 0, youKills: 0, seed, done: 0 };
 };
 
+let recorder = new Recorder();
+let latest: Replay | undefined;
+let best: Replay | undefined;
+
+let watching: HTMLDialogElement | undefined;
+function viewClip(clip: Replay) {
+  if (watching) return;
+  input.clear();
+  input.enabled = false;
+  watching = watch(clip, () => { watching = undefined; input.enabled = true; input.clear(); });
+}
+function saveClip(c: Replay) {
+  latest = c;
+  if (c.v === 2) {
+    best = c;
+    void keepVictory(c).catch(() => toast('Could not save this round. Watch it before the next round.'));
+    return;
+  }
+  if (!keep(c)) toast('Storage full. Watch this replay before the next round.');
+  if (!death(c) && (!best || c.multi || (best.v === 1 && !best.multi && c.via))) best = c;
+  $('clipNow').textContent = '▶ ' + (death(c) ? 'Kill cam' : 'Replay');
+}
+$('clipNow').onclick = () => { if (latest) viewClip(latest); };
+$('resultClip').onclick = () => {
+  const clip = game.player?.alive ? best : latest;
+  if (clip) viewClip(clip);
+};
+
 function makeGame(player: ModelId | null, attract: boolean) {
+  recorder = new Recorder();
+  latest = best = undefined;
   world = pickWorld();
   game = new Game({
     seed: series && !attract ? roundSeed(series.seed, series.round) : newSeed(),
@@ -294,6 +326,9 @@ function showResult() {
   $('btnNext').classList.toggle('btn-secondary', first);
   if (!first) renderRoundBanner(p, w, series.round);
   $('btnNext').innerHTML = series.round >= ROUNDS_PER_SERIES ? 'Series Results <kbd>Enter</kbd>' : 'Next Round <kbd>Enter</kbd>';
+  const clip = p?.alive ? best : latest;
+  $('resultClip').classList.toggle('hidden', !clip);
+  if (clip) $('resultClip').textContent = clip.v === 2 ? '▶ Full round' : death(clip) ? '▶ Kill cam' : '▶ Best kill';
   $('ovResult').classList.remove('hidden');
   resultVisible = true;
 }
@@ -391,6 +426,7 @@ function togglePause(force?: boolean) {
 function processEvents(silent: boolean) {
   const muteAll = silent || screen === 'select';
   const pid = game.player?.id ?? -1;
+  if (!IS_PORTAL && pid >= 0 && screen === 'play') recorder.step(game, pid, saveClip);
   for (const e of game.events) {
     switch (e.type) {
       case 'fire':
@@ -535,6 +571,8 @@ async function pollRevives() {
           paused = wasPaused;
         }
         if (revived) {
+          watching?.close();
+          latest = undefined;
           resultVisible = false;
           resultTimer = -1;
           $('ovResult').classList.add('hidden');
@@ -846,6 +884,7 @@ function hud() {
 
   // spectate bar
   const bar = $('spectateBar');
+  $('clipNow').classList.toggle('hidden', !latest || !live || paused || skipping || screen !== 'play');
   const showBar = screen === 'play' && live && !skipping && !paused && (!p || !p.alive);
   bar.classList.toggle('hidden', !showBar);
   // Phones ignore Skip for 2 s so a stray tap cannot end the round. A mouse click is immediate.
@@ -1001,6 +1040,7 @@ document.addEventListener('click', (e) => {
 window.addEventListener('pointerdown', () => sfx.unlock(), { once: true });
 
 window.addEventListener('keydown', (e) => {
+  if (watching || (e.code === 'Enter' && (e.target as HTMLElement).closest?.('#clipNow,#resultClip,#myClips'))) return;
   sfx.unlock();
   if (rebind) {
     e.preventDefault();
@@ -1058,7 +1098,7 @@ let visualTime = performance.now() / 1000;
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (!paused) {
+  if (!paused && !watching) {
     if (skipping && screen === 'play') {
       const t0 = performance.now();
       while (game.phase !== 'over' && performance.now() - t0 < 10) {
@@ -1091,7 +1131,8 @@ function frame(now: number) {
     if (resultTimer > 0) { resultTimer -= dt; if (resultTimer <= 0) showResult(); }
     if (attractTimer > 0) { attractTimer -= dt; if (attractTimer <= 0 && screen === 'select') makeGame(null, true); }
   }
-  sfx.duck(paused);
+  sfx.duck(paused || !!watching);
+  if (watching) { requestAnimationFrame(frame); return; }
   // Pause also freezes the canvas clock: explosions, pickups and the death
   // shake must not keep animating (or vibrating) behind a paused modal.
   if (!paused) visualTime = now / 1000;
@@ -1200,7 +1241,7 @@ const ranks = mountLeaderboard({
 });
 renderScorebar();
 updatePadHint();
-if (IS_PORTAL) { $('commentsPanel').remove(); $('footLinks').remove(); $('btnShare').remove(); }
+if (IS_PORTAL) { $('myClips').remove(); $('commentsPanel').remove(); $('footLinks').remove(); $('btnShare').remove(); }
 if (IS_PORTAL) document.querySelectorAll('.website-only').forEach(section => section.remove());
 else mountComments($('commentsPanel'), new LocalCommentStore());
 openSelect();

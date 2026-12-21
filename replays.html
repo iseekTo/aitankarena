@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>My Highlights & Shared Replays | AI Tank Arena</title>
+    <meta name="description" content="Watch full wins, kills and final duels in AI Tank Arena, share a replay or save a vertical video.">
+    <link rel="canonical" href="https://aitankarena.com/replays">
+    <link rel="icon" href="./favicon.svg">
+    <link rel="stylesheet" href="./src/style.css">
+    <link rel="stylesheet" href="./src/replay-pages.css">
+  </head>
+  <body>
+    <main class="film">
+      <header>
+        <a class="brand" href="./" aria-label="AI Tank Arena"><span class="brand-badge">AI</span><span class="brand-name">TANK ARENA</span></a>
+        <nav><a href="./kill-cam">How it works</a><a class="btn btn-sm" href="./">Play now</a></nav>
+      </header>
+      <section id="shared" hidden>
+        <p class="eyebrow">Shared replay</p>
+        <div id="viewer">Loading replay…</div>
+      </section>
+      <h1 class="library-title">My highlights</h1>
+      <p>Your latest 24 replays stay in this browser. Opening a replay automatically creates a 30-day share link. You can also download a video.</p>
+      <div class="clip-tabs" role="tablist" aria-label="Replay type">
+        <button role="tab" id="all" aria-controls="collection" aria-selected="true">All <span>0</span></button>
+        <button role="tab" id="wins" aria-controls="collection" aria-selected="false" tabindex="-1">Wins <span>0</span></button>
+        <button role="tab" id="kills" aria-controls="collection" aria-selected="false" tabindex="-1">Kills <span>0</span></button>
+        <button role="tab" id="deaths" aria-controls="collection" aria-selected="false" tabindex="-1">Kill cam <span>0</span></button>
+      </div>
+      <div id="collection" role="tabpanel" aria-labelledby="all"></div>
+    </main>
+    <script type="module" src="./src/replay-pages.ts"></script>
+  </body>
+</html>

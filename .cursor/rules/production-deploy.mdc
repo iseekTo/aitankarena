@@ -1,0 +1,21 @@
+---
+description: Ship the site with cf deploy so /api never 404s
+alwaysApply: true
+---
+
+# Production deploy
+
+`aitankarena.com` is the Worker in `cloudflare.config.ts`. `/api/leaderboard` and `/api/rankings` are served by `worker.js` only when that Worker runs before static assets (`assets.runWorkerFirst: true`) and the D1 binding `DB` is attached.
+
+A git push to `main` is followed by a Wrangler upload. That upload ships static files with `run_worker_first: false` and no database. Both API paths then return 404. Do not treat `git push` as a finished release.
+
+- Publish with `cf deploy --mode worker` from this repo. That build loads `.env`, so `VITE_RANKINGS=true` stays on. Do not deploy with `npx wrangler deploy` or a plain `vite build`.
+- Any push to `main` must be followed, in the same turn, by `cf deploy --mode worker`. Do not stop to ask. A 404 on these routes is a broken release.
+- Before you finish, both of these must return 200:
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' https://aitankarena.com/api/leaderboard
+curl -s -o /dev/null -w '%{http_code}\n' "https://aitankarena.com/api/rankings?day=$(date -u +%F)"
+```
+
+If either is 404, run `cf deploy --mode worker` again and check once more.

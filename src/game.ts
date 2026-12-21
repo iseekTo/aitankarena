@@ -17,7 +17,7 @@ export type GameEvent =
   | { type: 'bounce'; x: number }
   | { type: 'fizzle'; x: number }
   | { type: 'blocked'; tank: number }
-  | { type: 'explode'; x: number; tank: number; killer: number }
+  | { type: 'explode'; x: number; tank: number; killer: number; bullet: Bullet; aliveBefore: number }
   | { type: 'absorb'; x: number; tank: number }
   | { type: 'pickupSpawn'; x: number }
   | { type: 'powerup'; x: number; tank: number; kind: PowerKind }
@@ -66,6 +66,8 @@ let bulletSeq = 0;
 
 export class Bullet {
   readonly id = ++bulletSeq;
+  readonly origin: [number, number];
+  bounce?: [number, number];
   age = 0;
   bounces = 0;
   bounceAge = 0; // age at last bounce (AI must re-notice a ricochet)
@@ -76,7 +78,7 @@ export class Bullet {
     public owner: number, public x: number, public y: number,
     public dx: number, public dy: number, public speed: number,
     public color: string, public dark: string, public phase: boolean,
-  ) {}
+  ) { this.origin = [x, y]; }
 }
 
 export interface GameOptions {
@@ -338,7 +340,7 @@ export class Game {
         if (victim.berserk) {
           this.events.push({ type: 'absorb', x: b.x, tank: victim.id });
           if (!this.headless) this.spawnSparks(b.x, b.y, POWERS.berserk.color, 9);
-        } else this.killTank(victim, b.owner);
+        } else this.killTank(victim, b);
         return;
       }
       b.x = ex; b.y = ey; remain -= travel;
@@ -347,6 +349,7 @@ export class Game {
         if (hit.nx) b.dx = -b.dx;
         if (hit.ny) b.dy = -b.dy;
         b.bounces++;
+        b.bounce = [b.x, b.y];
         b.bounceAge = b.age;
         this.events.push({ type: 'bounce', x: b.x });
         if (!this.headless) this.spawnSparks(b.x, b.y, '#ffffff', 3);
@@ -354,14 +357,17 @@ export class Game {
     }
   }
 
-  private killTank(t: Tank, killer: number) {
+  private killTank(t: Tank, bullet: Bullet) {
+    const killer = bullet.owner;
     if (!t.alive) return;
+    // Another shell may hit in this same step, before checkEnd runs.
+    const aliveBefore = this.tanks.filter((tank) => tank.alive).length;
     t.alive = false;
     t.killedBy = killer;
     t.deathTime = this.elapsed;
     t.vx = t.vy = 0;
     if (killer !== t.id) this.tanks[killer].kills++;
-    this.events.push({ type: 'explode', x: t.x, tank: t.id, killer });
+    this.events.push({ type: 'explode', x: t.x, tank: t.id, killer, bullet, aliveBefore });
     this.shake = Math.min(14, this.shake + 9);
     if (!this.headless) this.spawnExplosion(t);
   }

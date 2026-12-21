@@ -36,8 +36,9 @@ function analytics(mode: string, env: Record<string, string>): Plugin {
   return {
     name: 'site-analytics',
     apply: 'build', // not in `npm run dev`, so local testing doesn't pollute the stats
-    transformIndexHtml() {
-      if (mode === 'crazygames') return [];
+    transformIndexHtml(_html, ctx) {
+      // Keep private replay identifiers out of third-party pageview URLs.
+      if (mode === 'crazygames' || ctx.filename.endsWith('replays.html')) return [];
       const tags = [
         // pvuv.ai — page views / unique visitors
         {
@@ -76,7 +77,7 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         input: {
           main: 'index.html',
-          ...(mode === 'crazygames' ? {} : { 'ai-tank-rankings': 'ai-tank-rankings.html' }),
+          ...(mode === 'crazygames' ? {} : { replays: 'replays.html', 'kill-cam': 'kill-cam.html', 'ai-tank-rankings': 'ai-tank-rankings.html' }),
           privacy: 'privacy.html',
           terms: 'terms.html',
           contact: 'contact.html',
@@ -84,7 +85,6 @@ export default defineConfig(({ mode }) => {
           'fun-ai-benchmark-games': 'fun-ai-benchmark-games.html',
           'gpt-vs-claude-game': 'gpt-vs-claude-game.html',
           'yandex_f3a7ee68df4d35a4': 'yandex_f3a7ee68df4d35a4.html',
-          'naver2687373f4597cab1a15d26c90ff3f688': 'naver2687373f4597cab1a15d26c90ff3f688.html',
         },
       },
     } } },

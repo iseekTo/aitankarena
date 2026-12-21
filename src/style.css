@@ -1331,22 +1331,22 @@ html.is-fs .app {
   font: 14px system-ui; user-select: text; color: #dbe5ff;
 }
 .win-share button:hover { color: var(--accent); }
-.win-share .share-socials { display: flex; justify-content: space-around; gap: 2px; }
-.win-share .share-socials > * {
+:is(.win-share,.reel-share) .share-socials { display: flex; justify-content: space-around; gap: 2px; }
+:is(.win-share,.reel-share) .share-socials > * {
   display: flex; flex-direction: column; align-items: center; gap: 7px;
   background: none; border: 0; box-shadow: none; padding: 0;
   font: 600 clamp(11px, 3.4vw, 14px) var(--body); letter-spacing: 0;
   color: #dce6fc; min-width: 44px;
 }
-.win-share .share-socials svg {
+:is(.win-share,.reel-share) .share-socials svg {
   width: clamp(38px, 10vw, 46px); height: auto; aspect-ratio: 1;
   border-radius: 50%; padding: 9px; color: white; background: var(--badge, #40537a);
 }
-.win-share .soc-x { --badge: #050609; }
-.win-share .soc-facebook { --badge: #1877f2; }
-.win-share .soc-reddit { --badge: #ff4500; }
-.win-share .soc-whatsapp { --badge: #1cbf60; }
-.win-share .share-socials > :is(:hover, :focus-visible) svg { outline: 2px solid #a7b9e1; outline-offset: 3px; }
+:is(.win-share,.reel-share) .soc-x { --badge: #050609; }
+:is(.win-share,.reel-share) .soc-facebook { --badge: #1877f2; }
+:is(.win-share,.reel-share) .soc-reddit { --badge: #ff4500; }
+:is(.win-share,.reel-share) .soc-whatsapp { --badge: #1cbf60; }
+:is(.win-share,.reel-share) .share-socials > :is(:hover, :focus-visible) svg { outline: 2px solid #a7b9e1; outline-offset: 3px; }
 @media (max-width: 400px) {
   .modal-b:has(.win-share) { padding: 12px; }
   .win-link-heading { gap: 0; font-size: 15px; }

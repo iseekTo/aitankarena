@@ -52,3 +52,8 @@ body { opacity: 1; }
 }
 .log-entry li { margin: 6px 0; }
 .log-entry li b { color: #fff; }
+
+.page-doc .replay-release h3 {font-size:clamp(21px,4vw,30px);letter-spacing:.01em;line-height:1.2}
+.replay-release .release-links {display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:16px 0 22px}
+.replay-release .release-links .btn {text-decoration:none}
+.replay-release li {margin:10px 0}

@@ -1,0 +1,82 @@
+.reel-dialog,.reel {
+  color:var(--text);background:var(--panel);border:2px solid var(--line2);
+  border-radius:16px;padding:14px;font:600 17px var(--body);
+}
+.reel-dialog {width:min(760px,96vw);max-height:96dvh;overscroll-behavior:contain}
+.reel-dialog::backdrop {background:#040917d9}
+.reel-dialog .reel {border:0;padding:0}
+.reel-info,.reel-controls {display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.reel-info {margin:0 0 12px;min-height:34px}
+.reel-info strong {font:18px var(--display);color:var(--accent);text-transform:uppercase}
+.reel-info span {margin-right:auto}
+.reel-screen {background:#090e1c;border-radius:8px;overflow:hidden}
+.reel-screen canvas {display:block;width:100%!important;height:auto!important;max-height:58dvh;object-fit:contain}
+.reel-controls {margin-top:10px}
+.reel-controls input {
+  flex:1;min-width:55px;height:24px;appearance:none;border:0;cursor:pointer;
+  background:linear-gradient(to right,var(--accent) var(--played,0%),#394562 0) center / 100% 6px no-repeat;
+}
+.reel-controls input::-webkit-slider-thumb {
+  appearance:none;width:15px;height:15px;border:0;border-radius:50%;background:var(--accent)
+}
+.reel-controls input::-moz-range-track {background:none;border:0}
+.reel-controls input::-moz-range-thumb {width:15px;height:15px;border:0;border-radius:50%;background:var(--accent)}
+.reel input:focus {outline:none}
+.reel-url input:focus {color:var(--accent)}
+.reel-controls input:focus-visible {filter:brightness(1.25)}
+.reel-controls button {min-width:70px}
+.reel button,.reel-close,.reel-link {
+  font:700 16px var(--body);background:#253258;border:1px solid #455784;border-radius:8px;
+  padding:7px 12px;text-decoration:none;color:white;line-height:1.2
+}
+.reel button:hover,.reel-close:hover,.reel-link:hover {background:#36497e}
+.reel button:disabled {opacity:.55;cursor:default}
+.reel-controls button:first-of-type {background:var(--accent);color:#141928}
+.reel-close {float:right;margin-left:6px}
+.reel output:not(:empty) {display:block;margin-top:8px;overflow-wrap:anywhere;font-size:15px}
+.reel output a {color:var(--accent)}
+#clipNow {white-space:nowrap;background:#10172b;color:var(--accent);border-color:var(--accent)}
+.result-actions {display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+#resultClip {position:relative}
+@media(max-height:480px) {
+ .reel-dialog {padding:6px}
+ .reel-screen canvas {max-height:calc(96dvh - 166px)}
+ .reel-info {margin-bottom:4px}
+ .reel-controls {margin-top:4px}
+}
+@media(max-width:480px) {
+ .reel button,.reel-close,.reel-link {font-size:14px;padding:7px}
+ .reel-info {gap:5px}
+ .reel-dialog {padding:9px}
+ .reel-controls {gap:6px}
+ .reel-controls small {font-size:12px}
+}
+
+@media(max-width:920px),(max-height:600px) {
+  .topbar-main:has(#clipNow:not(.hidden)) .brand-name {display:none}
+}
+@media(max-width:700px) {
+  .topbar-main:has(#clipNow:not(.hidden)) .round-pill {display:none}
+  #clipNow {padding:6px;font-size:14px}
+}
+@media(max-width:365px) {
+  .topbar:has(#clipNow:not(.hidden)) #btnShare {display:none}
+}
+
+.reel-dialog .reel-screen canvas {max-height:clamp(150px,calc(96dvh - 318px),58dvh)}
+.reel-share {margin-top:14px;padding-top:12px}
+.reel-share-heading {display:flex;align-items:center;justify-content:space-between;font-weight:700}
+.reel-share-heading a {color:var(--accent);font-size:15px;text-decoration:none}
+.reel-share .share-socials {margin:10px 0 14px;max-width:360px}
+.reel .reel-share .share-socials button {background:none;border:0;padding:0}
+.reel-url {display:flex;align-items:center;gap:8px;border-radius:10px;background:#0c1326;padding:5px 6px 5px 12px}
+.reel-url input {flex:1;min-width:0;border:0;background:none;color:var(--text);font:600 16px var(--body);text-overflow:ellipsis}
+.reel-url input::placeholder {color:#b5c2dc}
+.reel-url button {min-width:76px;border:0;border-radius:20px;background:var(--accent);color:#141928}
+.reel-url button:hover {background:#ffda74}
+@media(max-width:520px){
+  .reel-controls button {min-width:0}
+  .reel-controls input {min-width:42px}
+  .reel-controls:has(button+button) input {flex-basis:100%}
+  .reel-controls small {margin-right:auto}
+}

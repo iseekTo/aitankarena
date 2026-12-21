@@ -159,9 +159,9 @@ export function cardBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
 }
 
 const SOCIAL: { id: string; label: string; url: (text: string, link: string) => string }[] = [
-  { id: 'x', label: 'X', url: (t, l) => `https://twitter.com/intent/tweet?text=${encodeURIComponent(t)}&url=${encodeURIComponent(l)}` },
-  { id: 'reddit', label: 'Reddit', url: (t, l) => `https://www.reddit.com/submit?url=${encodeURIComponent(l)}&title=${encodeURIComponent(t)}` },
-  { id: 'whatsapp', label: 'WhatsApp', url: (t, l) => `https://wa.me/?text=${encodeURIComponent(`${t} ${l}`)}` },
+  { id: 'x', label: 'X', url: (t, l) => `https://twitter.com/intent/tweet?url=${encodeURIComponent(l)}` + (t ? '&text=' + encodeURIComponent(t) : '') },
+  { id: 'reddit', label: 'Reddit', url: (t, l) => `https://www.reddit.com/submit?url=${encodeURIComponent(l)}` + (t ? '&title=' + encodeURIComponent(t) : '') },
+  { id: 'whatsapp', label: 'WhatsApp', url: (t, l) => `https://wa.me/?text=${encodeURIComponent(t ? `${t} ${l}` : l)}` },
   { id: 'facebook', label: 'Facebook', url: (_t, l) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(l)}` },
 ];
 
@@ -171,6 +171,20 @@ const socialMarks: Record<string, string> = {
   whatsapp: '<path d="M3 21l1.4-4.7a9.3 9.3 0 1 1 3.4 3.4Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 6.8c.5-.3 1.1-.2 1.3.3l1 2.3c.2.5-.4 1-.9 1.6.8 1.7 2.1 2.9 3.9 3.5l1.2-1.4c.3-.3 2.9 1 3 1.4.3 1.3-1 2.7-2.6 2.6-3.7-.3-8.4-4.6-8.3-8.1 0-.9.7-1.8 1.4-2.2"/>',
   reddit: '<path d="m12 9 1.6-6 4.5 1" stroke="currentColor" stroke-width="1.5" fill="none"/><circle cx="19" cy="4" r="2"/><circle cx="3.5" cy="12" r="2.6"/><circle cx="20.5" cy="12" r="2.6"/><ellipse cx="12" cy="14.5" rx="9" ry="6.4"/><g fill="#ff4500"><circle cx="8.5" cy="13.5" r="1.5"/><circle cx="15.5" cy="13.5" r="1.5"/></g><path d="M9 17q3 2 6 0" stroke="#ff4500" stroke-width="1.3" fill="none"/>',
 };
+
+export function channelButtons(onShare: (destination: (url: string) => string) => void) {
+  const channels = document.createElement('div');
+  channels.className = 'share-socials';
+  for (const sc of SOCIAL) {
+    const button = document.createElement('button');
+    button.className = 'soc-' + sc.id;
+    button.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${socialMarks[sc.id]}</svg>`;
+    button.append(sc.label);
+    button.onclick = () => onShare(url => sc.url('', url));
+    channels.append(button);
+  }
+  return channels;
+}
 
 export function socialLinks(text: string, link: string, icons = false) {
   const socials = document.createElement('div');

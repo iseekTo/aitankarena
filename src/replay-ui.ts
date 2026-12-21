@@ -1,0 +1,208 @@
+import { channelButtons } from './share';
+import { replayKeys, clock, distance, matchup, title, type Replay } from './replay';
+import { ReplayScene, exportVideo, videoType } from './replay-render';
+import './replay.css';
+
+function sharing(panel: HTMLElement, clip: Replay, url: string, signal: AbortSignal) {
+  const input = panel.querySelector('input')!;
+  const copy = panel.querySelector('button')!;
+  const feedback = panel.querySelector('output')!;
+  const key = replayKeys.get(clip);
+  const base = location.origin + '/replays?id=';
+  if (!url && key) {
+    try {
+      const saved = JSON.parse(localStorage.getItem('link:' + key) || 'null');
+      if (saved?.expires > Date.now() && /^[a-f0-9]{32}$/.test(saved.id)) url = base + saved.id;
+    } catch { /* Storage may be unavailable. */ }
+  }
+  input.value = url;
+  input.onclick = () => input.select();
+  let pending: Promise<string> | undefined;
+  async function createLink() {
+    input.placeholder = 'Creating link…';
+    try {
+      const res = await fetch(clip.v === 2 ? '/api/replays?kind=win' : '/api/replays', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(clip),
+        signal,
+      });
+      if (!res.ok)
+        throw Error(res.status === 429 ? 'Too many shares. Try again in an hour.' : 'Could not create link.');
+      const { id } = await res.json();
+      url = base + id;
+      if (key) {
+        try {
+          const expires = Date.now() + 30 * 86400000 - 60000;
+          localStorage.setItem('link:' + key, JSON.stringify({ id, expires }));
+        } catch { /* The generated URL is still usable in this player. */ }
+      }
+      input.value = url;
+      return url;
+    } catch (error) {
+      input.placeholder = 'Click Copy to retry';
+      feedback.textContent =
+        error instanceof Error && error.message.startsWith('Too many')
+          ? error.message
+          : 'Could not create link. Please try again.';
+      return '';
+    } finally {
+      pending = undefined;
+    }
+  }
+  function getLink() {
+    return (pending ??= createLink());
+  }
+  if (!url) void getLink();
+  const channels = channelButtons(async (destination) => {
+    feedback.textContent = '';
+    if (url) {
+      window.open(destination(url), '_blank', 'noopener,noreferrer');
+      return;
+    }
+    // Reserve a tab during the click, before waiting for the upload.
+    const tab = window.open('about:blank', '_blank');
+    if (tab) tab.opener = null;
+    const link = await getLink();
+    if (!link) tab?.close();
+    else if (tab && !tab.closed) tab.location.replace(destination(link));
+    else feedback.textContent = 'Link ready. Select a channel again or copy the link.';
+  });
+  panel.querySelector('.reel-share-heading')!.after(channels);
+  let reset = 0;
+  copy.onclick = async () => {
+    clearTimeout(reset);
+    feedback.textContent = '';
+    copy.disabled = true;
+    try {
+      const link = url || (await getLink());
+      if (!link) return;
+      await navigator.clipboard.writeText(link);
+      copy.textContent = 'Copied!';
+      reset = window.setTimeout(() => {
+        copy.textContent = 'Copy';
+      }, 2000);
+    } catch {
+      input.focus();
+      input.select();
+      feedback.textContent = 'Link selected. Copy it using your device controls.';
+    } finally {
+      copy.disabled = false;
+    }
+  };
+}
+
+export function player(root: HTMLElement, clip: Replay, demo = false, sharedUrl = '') {
+  const controller = new AbortController();
+  const scene = new ReplayScene(clip);
+  root.classList.add('reel');
+  root.innerHTML = `<div class="reel-info"><strong></strong><span></span></div>
+    <div class="reel-screen"></div>
+    <div class="reel-controls"><input aria-label="Replay position" type="range" min="0" max="1000" value="0"><small></small><button>Play</button><button aria-label="Download video">Download</button></div>
+    <output aria-live="polite"></output>
+    <div class="reel-share">
+      <div class="reel-share-heading">Share to <a href="./replays" target="_blank" rel="noopener">My highlights</a></div>
+      <div class="reel-url"><input readonly aria-label="Replay link" placeholder="Creating link…"><button>Copy</button></div>
+      <output aria-live="polite"></output>
+    </div>`;
+  root.querySelector('strong')!.textContent = title(clip);
+  root.querySelector('span')!.textContent = matchup(clip);
+  const duration = clip.v === 2 ? scene.duration : 4000;
+  const info = root.querySelector('small')!;
+  if (clip.v === 1) info.textContent = (clip.via ? '1 bounce · ' : '') + distance(clip) + ' px';
+  root.querySelector('.reel-screen')!.append(scene.canvas);
+  const [play, download] = root.querySelectorAll('.reel-controls button') as NodeListOf<HTMLButtonElement>;
+  const range = root.querySelector('input')!,
+    status = root.querySelector('output')!;
+  let raf = 0,
+    start = 0,
+    progress = 0;
+  function updatePosition(p: number) {
+    progress = p;
+    range.value = String(Math.round(p * 1000));
+    range.style.setProperty('--played', p * 100 + '%');
+    if (clip.v === 2) info.textContent = clock(p * duration) + ' / ' + clock(duration);
+  }
+  function seek(p: number) {
+    scene.draw(p);
+    updatePosition(p);
+  }
+  function pause() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    play.textContent = progress >= 1 ? 'Replay' : 'Play';
+  }
+  function tick(now: number) {
+    if (controller.signal.aborted) return;
+    seek(Math.max(0, Math.min(1, (now - start) / duration)));
+    if (progress < 1) raf = requestAnimationFrame(tick);
+    else pause();
+  }
+  function run() {
+    if (progress >= 1) seek(0);
+    start = performance.now() - progress * duration;
+    play.textContent = 'Pause';
+    raf = requestAnimationFrame(tick);
+  }
+  play.onclick = () => {
+    raf ? pause() : run();
+  };
+  range.oninput = () => {
+    pause();
+    seek(Number(range.value) / 1000);
+  };
+  if (!videoType()) {
+    download.disabled = true;
+    download.title = 'Video export is unavailable in this browser';
+  }
+  download.onclick = async () => {
+    pause();
+    play.disabled = download.disabled = range.disabled = true;
+    status.textContent =
+      clip.v === 2
+        ? 'Recording the full round (' + clock(duration) + '). Keep this tab open.'
+        : 'Recording 7 seconds. Keep this tab open.';
+    try {
+      await exportVideo(scene, controller.signal, updatePosition);
+      status.textContent = 'Video ready. Check your downloads.';
+    } catch {
+      status.textContent = 'Recording interrupted. Keep the page visible and try again.';
+    } finally {
+      play.disabled = download.disabled = range.disabled = false;
+      seek(1);
+      pause();
+    }
+  };
+  const panel = root.querySelector<HTMLElement>('.reel-share')!;
+  if (demo) {
+    panel.remove();
+    download.remove();
+  } else {
+    if (document.getElementById('collection')) panel.querySelector('a')!.remove();
+    sharing(panel, clip, sharedUrl, controller.signal);
+  }
+  seek(1);
+  pause();
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches || !demo) run();
+  return () => {
+    pause();
+    controller.abort();
+  };
+}
+
+export function watch(clip: Replay, onClose: () => void) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'reel-dialog';
+  dialog.innerHTML = '<button class="reel-close">Close</button><section></section>';
+  document.body.append(dialog);
+  const close = dialog.querySelector('button')!;
+  close.onclick = () => dialog.close();
+  const stop = player(dialog.querySelector('section')!, clip);
+  dialog.onclose = () => {
+    stop();
+    dialog.remove();
+    onClose();
+  };
+  dialog.showModal();
+  return dialog;
+}

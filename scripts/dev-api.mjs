@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DB_FILE = resolve(ROOT, '.cloudflare', 'dev-d1.sqlite');
-const MIGRATIONS = ['0001_rankings.sql', '0002_revives.sql', '0003_leaderboard.sql', '0004_leaderboard_name.sql', '0005_daily_wins.sql'];
+const MIGRATIONS = ['0001_rankings.sql', '0002_revives.sql', '0003_leaderboard.sql', '0004_leaderboard_name.sql', '0005_daily_wins.sql', '0006_replays.sql'];
 
 /** Minimal D1 facade: prepare().bind().first/all/run plus batch/exec. */
 export function makeD1(sqlite) {
@@ -44,6 +44,7 @@ async function createDevApi() {
 
   const env = { DB: makeD1(sqlite) };
   const handlers = new Map([
+    ['/api/replays', (await import('../functions/api/replays.js')).onRequest],
     ['/api/rankings', (await import('../functions/api/rankings.js')).onRequest],
     ['/api/leaderboard', (await import('../functions/api/leaderboard.js')).onRequest],
     ['/api/revive', (await import('../functions/api/revive.js')).onRequest],

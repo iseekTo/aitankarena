@@ -18,6 +18,8 @@ interface Report {
   choice: number | null;
 }
 
+// Presentation only. The game and saved replays rely on their own model order.
+const tableOrder: Record<ModelId, number> = { gemini: 0, gpt: 1, deepseek: 2, grok: 3, claude: 4 };
 const today = () => new Date().toISOString().slice(0, 10);
 const day = document.querySelector<HTMLInputElement>('#day')!;
 const level = document.querySelector<HTMLSelectElement>('#level')!;
@@ -41,7 +43,7 @@ function leaders(rows: Row[], key: 'picks' | 'botWins') {
 function render(report: Report) {
   const { rounds, completed, humans, draws } = report.summary;
   const bots = rounds - humans - draws;
-  const rows = report.rows.sort((first, second) => second.botWins - first.botWins);
+  const rows = [...report.rows].sort((a, b) => tableOrder[a.model] - tableOrder[b.model]);
   document.querySelector('#totals')!.textContent = `${rounds} rounds · ${completed} series finishes · ${humans} human wins · ${bots} bot wins · ${draws} draws`;
   const bars = document.querySelectorAll<HTMLElement>('.outcomes span');
   bars[0].style.width = `${100 * humans / rounds}%`;

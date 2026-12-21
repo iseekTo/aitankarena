@@ -1,3 +1,4 @@
+import { onRequest as replays } from './functions/api/replays.js';
 import { onRequest as canonical } from './functions/_middleware.js';
 import { onRequest as rankings } from './functions/api/rankings.js';
 import { onRequest as leaderboard } from './functions/api/leaderboard.js';
@@ -8,6 +9,7 @@ import { onRequest as use } from './functions/api/revive/use.js';
 import { hashToken, reviveCopy, validToken } from './functions/api/revive/_shared.js';
 
 const routes = new Map([
+  ['/api/replays', replays],
   ['/api/rankings', rankings],
   ['/api/leaderboard', leaderboard],
   ['/api/revive', invite],
@@ -74,6 +76,11 @@ export default {
     const invite = route ? null : await revivePreview(request, env).catch(() => null);
     return canonical({ request, next() {
       if (route) return route({ request, env });
+      // Fetch the clean URL internally so Naver receives the file without a 307.
+      if (url.pathname === '/naver2687373f4597cab1a15d26c90ff3f688.html') {
+        url.pathname = url.pathname.slice(0, -5);
+        return env.ASSETS.fetch(new Request(url, request));
+      }
       if (invite) return revivePage(request, env, invite);
       return env.ASSETS.fetch(request);
     } });

@@ -1,4 +1,4 @@
-const pages = /^\/(privacy|terms|contact|changelog|gpt-vs-claude-game|fun-ai-benchmark-games|ai-tank-rankings)(?:\.html|\/)?$/;
+const pages = /^\/(replays|kill-cam|privacy|terms|contact|changelog|gpt-vs-claude-game|fun-ai-benchmark-games|ai-tank-rankings)(?:\.html|\/)?$/;
 
 export function onRequest({ request, next }) {
   const url = new URL(request.url);

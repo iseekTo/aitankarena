@@ -24,3 +24,4 @@ npm run sim -- 40 normal slow   # headless AI-vs-AI balance run: rounds, difficu
 | `src/main.ts` | Screens, HUD, modals, input wiring, series/stats flow |
 | `src/comments.ts` | Comment board (localStorage for now, `CommentStore` interface for a real backend) |
 | `src/platform.ts` | CrazyGames SDK seam (no-ops for now) |
+| [Replays](REPLAYS.md) | Kill cam, highlights, video export and D1 setup |

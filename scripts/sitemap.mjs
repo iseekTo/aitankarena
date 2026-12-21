@@ -1,18 +1,26 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { pages } from './pages.mjs';
 
 // Track page content, not analytics, CSS, build settings or live player data.
 const replay = ['src/replay*.ts', 'src/config.ts'];
 const sources = {
-  index: ['src/*.ts', ':(exclude)src/rankings.ts', ':(exclude)src/replay-pages.ts', 'public/og/home.jpg'],
+  index: ['scripts/home-schema.mjs', 'src/*.ts', ':(exclude)src/rankings.ts', ':(exclude)src/replay-pages.ts', 'public/og/home.jpg'],
   'ai-tank-rankings': ['src/rankings.ts', 'src/config.ts', 'functions/api/rankings.js'],
   'kill-cam': [...replay, 'public/ricochet.json'],
   replays: replay,
 };
 
 export function renderSitemap(root, production = false) {
-  const template = readFileSync(join(root, 'public/sitemap.xml'), 'utf8');
+  const routes = pages(root);
+  const xml = lastModified => {
+    const rows = routes.map(({ slug, url, file }) => {
+      const date = lastModified(slug || 'index', file);
+      const stamp = date ? '\n    <lastmod>' + date + '</lastmod>' : '';
+      return `  <url>\n    <loc>${url}</loc>${stamp}\n  </url>`;
+    });
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+      + rows.join('\n') + '\n</urlset>\n';
+  };
   const git = (...args) => execFileSync('git', args, {
     cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000,
   }).trim();
@@ -20,20 +28,16 @@ export function renderSitemap(root, production = false) {
   try {
     // Shallow boundaries look like commits that added every file.
     if (git('rev-parse', '--is-shallow-repository') === 'true') {
-      if (!production) return template;
+      if (!production) return xml(() => null);
       git('fetch', '--unshallow', '--no-tags', 'origin', git('rev-parse', 'HEAD'));
       if (git('rev-parse', '--is-shallow-repository') === 'true') throw new Error('Incomplete history');
     }
-    return template.replace(/<loc>https:\/\/aitankarena\.com\/([a-z0-9-]*)<\/loc>/g, (loc, slug) => {
-      const page = slug || 'index';
-      const date = git('log', '-1', '--format=%cI', '--', page + '.html',
-        'scripts/structured-data.ts', ...(sources[page] ?? []));
-      return date ? loc + '\n    <lastmod>' + date + '</lastmod>' : loc;
-    });
+    return xml((page, file) => git('log', '-1', '--format=%cI', '--', file,
+      'scripts/pages.mjs', 'scripts/structured-data.mjs', ...(sources[page] ?? [])));
   } catch (error) {
     if (production) throw error;
     console.warn('Git history unavailable. Omitting sitemap dates.');
-    return template;
+    return xml(() => null);
   }
 }
 
@@ -46,10 +50,10 @@ export function sitemap(mode) {
         res.end(renderSitemap(server.config.root));
       });
     },
-    writeBundle({ dir }) {
+    generateBundle() {
       if (this.environment.name !== 'client') return;
       const xml = renderSitemap(this.environment.config.root, mode === 'worker');
-      writeFileSync(join(dir, 'sitemap.xml'), xml);
+      this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: xml });
     },
   };
 }

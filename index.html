@@ -29,13 +29,6 @@
     <meta name="apple-mobile-web-app-title" content="Tank Arena" />
     <style>html { background: #0b1020; }</style>
     <link rel="stylesheet" href="./src/style.css" />
-    <script type="text/javascript">
-      (function(c,l,a,r,i,t,y){
-        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-        t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
-        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-      })(window, document, "clarity", "script", "zps2br00m2");
-    </script>
   </head>
   <body>
     <div id="app" class="app">
@@ -233,7 +226,7 @@
             <details><summary>Can friends play the same challenge?</summary><p>Share a challenge link during a series. Your friend can play the same sequence of seeds. Use the same screen orientation, difficulty and bullet speed for a closer comparison.</p></details>
           </div>
         </section>
-        <section class="panel comments" id="commentsPanel"></section>
+        <section class="panel comments" id="commentsPanel" data-clarity-mask="true"></section>
 
         <footer class="site-foot">
           <nav class="foot-links" id="footLinks"><a href="./kill-cam">How replays work</a><a href="./replays">My highlights</a><a href="./terms">Terms</a><a href="./privacy">Privacy</a><a href="./contact">Contact</a><a href="./changelog">Update log</a></nav>
@@ -243,7 +236,7 @@
       </div>
     </section>
 
-    <div id="modalRoot"></div>
+    <div id="modalRoot" data-clarity-mask="true"></div>
     <div id="toast" class="toast"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -1,0 +1,49 @@
+.analytics-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px;
+  border: 1px solid #495878;
+  border-radius: 14px;
+  color: #f5f7ff;
+  background: #161e33;
+  font: 14px/1.4 system-ui, sans-serif;
+}
+.analytics-banner {
+  position: fixed;
+  z-index: 90;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(650px, 96vw);
+  box-shadow: 0 8px 32px #0008;
+}
+.is-playing .analytics-banner, .analytics-choice p:empty { display: none; }
+.analytics-choice p { margin: 0; color: inherit; font: inherit; }
+.analytics-choice p:first-child { flex: 1 1 270px; }
+.analytics-choice a { color: #ffda79; text-decoration: underline; }
+.analytics-choice div { display: flex; gap: 10px; }
+.analytics-choice button {
+  padding: 10px 16px;
+  background: #263653;
+  border: 1px solid #8195ba;
+  border-radius: 8px;
+  color: white;
+  font: bold 14px system-ui, sans-serif;
+  cursor: pointer;
+}
+.analytics-choice button:is(:hover, :focus-visible) { outline: 2px solid #ffc93c; }
+@media (max-width: 540px) {
+  .analytics-banner { padding: 10px 14px; gap: 6px; }
+  .analytics-choice div { width: 100%; }
+  .analytics-choice button { flex: 1; }
+}
+
+/* Keep the last controls reachable without requiring a consent decision. */
+body:not(.is-playing):has(.analytics-banner) .select { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+body:not(.is-playing):has(.analytics-banner) { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+@media (max-width: 540px) {
+  body:not(.is-playing):has(.analytics-banner) .select, body:not(.is-playing):has(.analytics-banner) { padding-bottom: calc(155px + env(safe-area-inset-bottom)); }
+}

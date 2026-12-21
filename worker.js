@@ -60,13 +60,38 @@ async function revivePage(request, env, invite) {
     .on('meta[name="twitter:title"]', setMeta(copy.title))
     .on('meta[name="twitter:description"]', setMeta(copy.description))
     .on('meta[name="twitter:image"]', setMeta(image))
+    .on('meta[name="twitter:image:alt"]', setMeta(copy.imageAlt))
     .on('link[rel="canonical"]', { element(el) { el.setAttribute('href', pageUrl); } })
     .transform(asset);
 
   const headers = new Headers(transformed.headers);
   headers.set('Cache-Control', 'no-store');
   headers.set('X-Robots-Tag', 'noindex');
+  headers.set('Referrer-Policy', 'no-referrer');
   return new Response(transformed.body, { status: transformed.status, statusText: transformed.statusText, headers });
+}
+
+async function serveAsset(request, env, url) {
+  const asset = await env.ASSETS.fetch(request);
+  if (request.method !== 'GET' && request.method !== 'HEAD') return asset;
+  if (asset.status === 404 && !url.pathname.startsWith('/api/') && !url.pathname.startsWith('/assets/')) {
+    const page = await env.ASSETS.fetch(new Request(new URL('/404', url), { method: request.method }));
+    if (page.ok) return new Response(page.body, {
+      status: 404,
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },
+    });
+  }
+  const headers = new Headers(asset.headers);
+  if (asset.ok && /^\/assets\/[^/]+-[\w-]{8}\.(js|css|woff2|png|jpg|webp|svg)$/.test(url.pathname)) {
+    headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+  } else if (headers.get('Content-Type')?.includes('text/html')) {
+    headers.set('Referrer-Policy', 'origin');
+    if (url.searchParams.has('revive') || (url.pathname === '/replays' && url.searchParams.has('id'))) {
+      headers.set('X-Robots-Tag', 'noindex');
+      headers.set('Cache-Control', 'no-store');
+    }
+  } else return asset;
+  return new Response(asset.body, { status: asset.status, headers });
 }
 
 export default {
@@ -82,7 +107,7 @@ export default {
         return env.ASSETS.fetch(new Request(url, request));
       }
       if (invite) return revivePage(request, env, invite);
-      return env.ASSETS.fetch(request);
+      return serveAsset(request, env, url);
     } });
   },
 };

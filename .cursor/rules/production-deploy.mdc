@@ -1,5 +1,5 @@
 ---
-description: Ship the site with cf deploy so /api never 404s
+description: Verify Cloudflare Workers Builds releases from main
 alwaysApply: true
 ---
 
@@ -7,15 +7,22 @@ alwaysApply: true
 
 `aitankarena.com` is the Worker in `cloudflare.config.ts`. `/api/leaderboard` and `/api/rankings` are served by `worker.js` only when that Worker runs before static assets (`assets.runWorkerFirst: true`) and the D1 binding `DB` is attached.
 
-A git push to `main` is followed by a Wrangler upload. That upload ships static files with `run_worker_first: false` and no database. Both API paths then return 404. Do not treat `git push` as a finished release.
+Cloudflare Workers Builds automatically deploys pushes to `main` from GitHub.
+Production runs `pnpm exec tsc --noEmit` followed by
+`VITE_RANKINGS=true pnpm exec cf deploy --mode worker`. Wrangler previews are separate.
 
-- Publish with `cf deploy --mode worker` from this repo. That build loads `.env`, so `VITE_RANKINGS=true` stays on. Do not deploy with `npx wrangler deploy` or a plain `vite build`.
-- Any push to `main` must be followed, in the same turn, by `cf deploy --mode worker`. Do not stop to ask. A 404 on these routes is a broken release.
-- Before you finish, both of these must return 200:
+1. Before pushing, check whether the release needs a D1 migration. The build commands above do not apply migrations.
+2. After pushing, match the production build to the pushed commit SHA and wait for a successful deployment. Do not run a second deploy from the local working tree.
+3. Check the live site. Expect HTTP 200 and the correct page content for each route, and JSON with the expected data for APIs. HTML fallback pages do not count as API success.
 
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' https://aitankarena.com/api/leaderboard
-curl -s -o /dev/null -w '%{http_code}\n' "https://aitankarena.com/api/rankings?day=$(date -u +%F)"
+for path in / /ai-tank-rankings /kill-cam /replays /changelog; do
+  curl -fsS "https://aitankarena.com$path" | grep -i '<title>'
+done
+curl -fsS https://aitankarena.com/api/leaderboard
+curl -fsS "https://aitankarena.com/api/rankings?day=$(date -u +%F)"
+curl -fsS "https://aitankarena.com/api/replays?id=${REPLAY_ID:?set a valid unexpired replay ID}"
 ```
 
-If either is 404, run `cf deploy --mode worker` again and check once more.
+An expired or missing clip can legitimately return 404. Verify with a known valid ID.
+If checks fail, inspect build logs, the deployed version, Worker routing, DB binding and migrations before retrying. Report any unresolved failure.

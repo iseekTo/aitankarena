@@ -1,3 +1,4 @@
+import { analyticsPolicy, countPage } from './functions/traffic.js';
 import { onRequest as replays } from './functions/api/replays.js';
 import { onRequest as canonical } from './functions/_middleware.js';
 import { onRequest as rankings } from './functions/api/rankings.js';
@@ -95,11 +96,12 @@ async function serveAsset(request, env, url) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const route = routes.get(url.pathname);
     const invite = route ? null : await revivePreview(request, env).catch(() => null);
-    return canonical({ request, next() {
+    return canonical({ request, async next() {
+      if (url.pathname === '/api/analytics-policy') return analyticsPolicy(request);
       if (route) return route({ request, env });
       // Fetch the clean URL internally so Naver receives the file without a 307.
       if (url.pathname === '/naver2687373f4597cab1a15d26c90ff3f688.html') {
@@ -107,7 +109,9 @@ export default {
         return env.ASSETS.fetch(new Request(url, request));
       }
       if (invite) return revivePage(request, env, invite);
-      return serveAsset(request, env, url);
+      const response = await serveAsset(request, env, url);
+      countPage(request, response, env.DB, ctx);
+      return response;
     } });
   },
 };

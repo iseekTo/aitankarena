@@ -25,3 +25,13 @@ npm run sim -- 40 normal slow   # headless AI-vs-AI balance run: rounds, difficu
 | `src/comments.ts` | Comment board (localStorage for now, `CommentStore` interface for a real backend) |
 | `src/platform.ts` | CrazyGames SDK seam (no-ops for now) |
 | [Replays](REPLAYS.md) | Kill cam, highlights, video export and D1 setup |
+
+## Traffic reporting
+
+Apply `migrations/0007_daily_page_requests.sql` to D1 before shipping the page counter. Workers Builds does not run migrations. The counter uses one background D1 write per eligible HTML request. It deliberately counts requests including reloads and possible bots, not people. Do not add these totals to PVUV. Read them separately with
+
+```sql
+SELECT day, page, requests FROM daily_page_requests ORDER BY day DESC, requests DESC;
+```
+
+The optional analytics policy uses Cloudflare country metadata in `functions/traffic.js`. Review the cookieless market list before rollout. Missing locations require opt-in. Browser privacy signals and saved refusals disable third-party analytics. The query-free public pages are eligible for optional analytics. Replay pages and invite links are excluded.

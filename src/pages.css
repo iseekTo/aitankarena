@@ -42,7 +42,7 @@ body { opacity: 1; }
 .steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 28px; height: 28px; line-height: 28px; text-align: center; border-radius: 50%; background: var(--accent); color: #111; font-family: var(--display); font-size: 14px; border: 2px solid #000; }
 @media (max-width: 600px) { .roster-table th, .roster-table td { padding: 8px; font-size: 14px; } }
 
-/* Update log */
+/* Changelog */
 .log-entry + .log-entry { margin-top: 4px; }
 .log-ver {
   display: inline-block; margin-right: 8px; padding: 1px 8px;

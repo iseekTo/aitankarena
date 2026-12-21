@@ -4,6 +4,7 @@ import pkg from './package.json' with { type: 'json' };
 import { MODELS } from './src/config.ts';
 import { tankIcon } from './src/icons.ts';
 import { devApi } from './scripts/dev-api.mjs';
+import { structuredData } from './scripts/structured-data.ts';
 
 // Render the picker before the game bundle loads, using the same models as the game.
 function tankPicker(): Plugin {
@@ -70,7 +71,7 @@ export default defineConfig(({ mode }) => {
   return {
     base: './',
     define: { __ARENA_VERSION__: JSON.stringify(pkg.version) },
-    plugins: [tankPicker(), analytics(mode, env), mode === 'worker' && cloudflare(), mode !== 'worker' && devApi()],
+    plugins: [tankPicker(), mode !== 'crazygames' && structuredData(), analytics(mode, env), mode === 'worker' && cloudflare(), mode !== 'worker' && devApi()],
     environments: { client: { build: {
       target: 'es2020',
       assetsInlineLimit: 0,

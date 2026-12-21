@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>My Stats | AI Tank Arena</title>
+    <link rel="icon" href="./favicon.svg" />
+    <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="./src/pages.css" />
+    <link rel="stylesheet" href="./src/my-stats.css" />
+  </head>
+  <body>
+    <main class="page-wrap my-stats">
+      <nav class="page-top"><a class="brand" href="./"><span class="brand-badge">AI</span><span class="brand-name">TANK ARENA</span></a><a class="btn btn-sm" href="./">Play now</a></nav>
+      <article class="panel page-doc">
+        <h1>My Stats</h1>
+        <p id="summary">Saved in this browser.</p>
+        <dl id="personal"></dl>
+        <h2>Wins by tank</h2>
+        <p id="arena-summary"></p>
+        <div id="tank-wins"></div>
+        <nav class="stats-links"><a href="./replays">Highlights →</a><a href="./ai-tank-rankings">Player ranks →</a></nav>
+      </article>
+    </main>
+    <script type="module" src="./src/my-stats.ts"></script>
+  </body>
+</html>

@@ -38,6 +38,8 @@ function fmtTime(t: number): string {
   return `${m}:${String(s).padStart(2, '0')}.${d}`;
 }
 
+let fireHintShown = false;
+try { fireHintShown = localStorage.getItem('ata.fire-hint.v1') === '1'; } catch { /* Session only. */ }
 let toastTimer = 0;
 function toast(msg: string, who?: string, accent?: string) {
   const el = $('toast');
@@ -227,6 +229,7 @@ function deploy(model: ModelId) {
   rearmFullscreen();
   autoFullscreen(layout);
   newRound();
+  ranks.reveal();
 }
 
 /** Every round (including the first) goes straight into the 3-2-1 countdown. */
@@ -254,6 +257,12 @@ function startRound() {
   sfx.unlock();
   game.begin();
   if (series?.round === 1 && screen === 'play') {
+    if (stats.you.rounds === 0 && !fireHintShown) {
+      fireHintShown = true;
+      const [primary, secondary] = settings.fireKeys.map(keyLabel);
+      toast(matchMedia('(pointer: coarse)').matches ? 'Tap FIRE to shoot' : `Press ${primary} or ${secondary} to fire`);
+      try { localStorage.setItem('ata.fire-hint.v1', '1'); } catch { /* Session only. */ }
+    }
     trackEvent('game_start', { tank: series.player, difficulty: game.opts.difficulty });
   }
   lastCount = 99;
@@ -803,10 +812,7 @@ function openRecords() {
   }
   if (!IS_PORTAL) {
     body.prepend(button('View ranks', 'btn btn-sm btn-secondary', () => {
-      const panel = document.querySelector<HTMLElement>('.tanks-panel')!;
-      const side = panel.parentElement!;
-      openModal({ title: 'Leaderboard', body: panel, onClose: () => side.prepend(panel) });
-      ranks.refresh();
+      window.open('./ai-tank-rankings', '_blank', 'noopener');
     }));
   }
   openModal({ title: 'Records', body });
@@ -1036,9 +1042,11 @@ $('btnRecords').onclick = () => openRecords();
 $('btnShare').onclick = () => openShare();
 $('btnHome').onclick = () => { if (screen === 'play') { sfx.click(); openSelect(); } };
 $('btnDeploy').onclick = () => deploy(MODELS[selIndex].id);
+if (IS_PORTAL) $('btnSelRecords').textContent = 'Records';
 $('btnSelRecords').onclick = () => {
+  if (IS_PORTAL) return openRecords();
   trackEvent('my_stats_click');
-  openRecords();
+  location.assign('./my-stats');
 };
 $('btnSelSettings').onclick = () => openSettings();
 $('cards').addEventListener('click', (e) => {
@@ -1057,7 +1065,7 @@ document.addEventListener('click', (e) => {
 window.addEventListener('pointerdown', () => sfx.unlock(), { once: true });
 
 window.addEventListener('keydown', (e) => {
-  if (watching || (e.code === 'Enter' && (e.target as HTMLElement).closest?.('#clipNow,#resultClip,#myClips'))) return;
+  if (watching || (e.code === 'Enter' && (e.target as HTMLElement).closest?.('#clipNow,#resultClip,.arena-menu a,#btnSelRecords'))) return;
   sfx.unlock();
   if (rebind) {
     e.preventDefault();

@@ -1,7 +1,7 @@
-const pages = /^\/(replays|kill-cam|privacy|terms|contact|changelog|gpt-vs-claude-game|fun-ai-benchmark-games|ai-tank-rankings)(?:\.html|\/)?$/;
+const pages = /^\/(my-stats|replays|kill-cam|privacy|terms|contact|changelog|gpt-vs-claude-game|fun-ai-benchmark-games|ai-tank-rankings)(?:\.html|\/)?$/;
 
 export function isPublicPagePath(path) {
-  return path === '/' || pages.exec(path)?.[1] === path.slice(1);
+  return path === '/' || (path !== '/my-stats' && pages.exec(path)?.[1] === path.slice(1));
 }
 
 export function onRequest({ request, next }) {

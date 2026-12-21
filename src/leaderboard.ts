@@ -13,7 +13,10 @@ export interface RankRow {
   streak: number;
 }
 
+export type Standing = { place: number; wins: number; previous: number | null };
+
 interface Page {
+  standing?: Standing | null;
   rows: RankRow[];
   next: number | null;
 }
@@ -73,14 +76,29 @@ function paint(
     name.className = 'lb-name';
     const handle = document.createElement('span');
     handle.className = 'lb-handle';
-    handle.textContent = you ? mine.name : row.name;
+    handle.textContent = row.name;
     name.append(handle);
     if (you) {
       const tag = document.createElement('span');
       tag.className = 'lb-you';
       tag.textContent = '(you)';
       name.append(tag);
-      handle.title = 'Double-click to rename';
+      handle.title = 'Double-click to rename · Once every 14 days';
+      handle.tabIndex = 0;
+      handle.setAttribute('role', 'button');
+      handle.setAttribute('aria-label', 'Rename ' + row.name + ' (once every 14 days)');
+      handle.onkeydown = event => {
+        if (event.target !== handle || !['Enter', ' '].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onRename(handle);
+      };
+      let tap = 0;
+      name.addEventListener('pointerup', event => {
+        if (event.pointerType !== 'touch' || handle.querySelector('input')) return;
+        if (tap && event.timeStamp - tap < 400) onRename(handle);
+        tap = event.timeStamp;
+      });
       name.addEventListener('dblclick', (event) => {
         if ((event.target as HTMLElement).closest('input')) return;
         onRename(handle);
@@ -113,9 +131,12 @@ export function mountLeaderboard(opts: {
   streak: () => number;
   enabled: boolean;
   preview?: boolean;
+  onStanding?: (standing?: Standing | null) => void;
 }) {
   const { list, status, periods } = opts;
   let period = 'all';
+  let next: number | null = 0;
+  let rendered: RankRow[] = [];
   periods.hidden = !opts.enabled;
   function bindPeriods(refresh: () => void) {
     const buttons = periods.querySelectorAll<HTMLButtonElement>('button[data-period]');
@@ -124,6 +145,9 @@ export function mountLeaderboard(opts: {
         if (button.dataset.period === period) return;
         period = button.dataset.period!;
         for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+        opts.onStanding?.();
+        rendered = [];
+        next = 0;
         list.replaceChildren();
         list.scrollTop = 0;
         status.hidden = true;
@@ -142,10 +166,14 @@ export function mountLeaderboard(opts: {
     bindPeriods(refresh);
     opts.refreshBtn.onclick = refresh;
     refresh();
-    return { refresh, publish() {}, clear() {} };
+    return { refresh, reveal() {}, publish() {}, clear() {} };
   }
   const mine = loadIdentity();
-  let next: number | null = 0;
+  const hintKey = 'ata.rename-hint.v1';
+  let hintSeen = false;
+  try { hintSeen = localStorage.getItem(hintKey) === mine.id; } catch { /* Session only. */ }
+  let saving = false;
+  let availableAt = 0;
   let busy = false;
   let job = 0;
   let timer = 0;
@@ -159,7 +187,86 @@ export function mountLeaderboard(opts: {
 
   const note = (text: string) => { status.textContent = text; status.hidden = !text; };
 
+  // Only count a hint once the actual name is visible, including in a scrolled list.
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (hintSeen || document.hidden || entry.intersectionRatio < 0.9 || !list.contains(entry.target)) continue;
+      const handle = entry.target as HTMLElement;
+      const rect = handle.getBoundingClientRect();
+      if (document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) !== handle) continue;
+      const row = handle.closest<HTMLElement>('.you')!;
+      const tip = document.createElement('div');
+      tip.className = 'rename-tip';
+      tip.setAttribute('role', 'tooltip');
+      tip.id = 'rename-tip';
+      tip.textContent = matchMedia('(pointer: coarse)').matches ? 'Double-tap to rename' : 'Double-click to rename';
+      const detail = document.createElement('small');
+      detail.textContent = 'Once every 14 days';
+      tip.append(detail);
+      const box = row.getBoundingClientRect();
+      const above = box.top - Math.max(0, list.getBoundingClientRect().top) > 68;
+      tip.classList.toggle('below', !above);
+      tip.style.setProperty('--arrow', (handle.getBoundingClientRect().left - box.left + handle.offsetWidth / 2) + 'px');
+      row.append(tip);
+      handle.setAttribute('aria-describedby', tip.id);
+      window.setTimeout(() => { tip.remove(); handle.removeAttribute('aria-describedby'); }, 7000);
+      observer.disconnect();
+      hintSeen = true;
+      try { localStorage.setItem(hintKey, mine.id); } catch { /* Session only. */ }
+    }
+  }, { threshold: 0.9 });
+
+  function showOwnRow() {
+    observer.disconnect();
+    const handle = list.querySelector<HTMLElement>('.you .lb-handle');
+    if (saving || !handle || handle.querySelector('input')) return;
+    const name = handle.textContent!;
+    if (mine.name !== name) { mine.name = name; saveIdentity(mine); }
+    if (hintSeen) return;
+    const row = handle.getBoundingClientRect();
+    const panel = list.getBoundingClientRect();
+    if (row.bottom > panel.bottom && !list.scrollTop && list.clientHeight) {
+      list.scrollTop = row.bottom - panel.bottom + 18;
+    }
+    observer.observe(handle);
+  }
+
+  function explainCooldown() {
+    const when = new Date(availableAt).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' });
+    note('Once every 14 days. Try again on ' + when + '.');
+  }
+
+  async function rename(handle: HTMLElement, name: string) {
+    saving = true;
+    try {
+      const response = await fetch('/api/leaderboard', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: mine.id, name, rename: true }),
+      });
+      if (!response.ok && response.status !== 409) throw new Error();
+      const result = await response.json();
+      mine.name = result.name;
+      saveIdentity(mine);
+      handle.textContent = mine.name;
+      handle.setAttribute('aria-label', 'Rename ' + mine.name + ' (once every 14 days)');
+      const row = rendered.find(r => r.id === mine.id);
+      if (row) row.name = mine.name;
+      availableAt = result.availableAt * 1000 || 0;
+      if (response.status === 409) explainCooldown();
+      else note('');
+    } catch {
+      note('Could not update your name.');
+    } finally {
+      saving = false;
+      if (!handle.isConnected) void reload();
+    }
+  }
+
   function beginRename(handle: HTMLElement) {
+    if (saving) return;
+    list.querySelector('.rename-tip')?.remove();
+    handle.removeAttribute('aria-describedby');
+    if (Date.now() < availableAt) return explainCooldown();
     if (handle.querySelector('input')) return;
     const input = document.createElement('input');
     input.className = 'lb-rename';
@@ -176,26 +283,15 @@ export function mountLeaderboard(opts: {
       if (settled) return;
       settled = true;
       const next = input.value.replace(/[^A-Za-z]/g, '').slice(0, 5);
-      if (!commit || !NAME.test(next) || next === mine.name) {
-        handle.textContent = mine.name;
-        return;
-      }
-      const previous = mine.name;
-      mine.name = next;
-      saveIdentity(mine);
-      handle.textContent = next;
-      void push().catch(() => {
-        mine.name = previous;
-        saveIdentity(mine);
-        handle.textContent = previous;
-        note('Could not update your name.');
-      });
+      handle.textContent = mine.name;
+      if (commit && NAME.test(next) && next !== mine.name) void rename(handle, next);
     };
     input.addEventListener('input', () => {
       const clean = input.value.replace(/[^A-Za-z]/g, '').slice(0, 5);
       if (clean !== input.value) input.value = clean;
     });
     input.addEventListener('keydown', (event) => {
+      event.stopPropagation();
       if (event.key === 'Enter') { event.preventDefault(); input.blur(); }
       else if (event.key === 'Escape') { event.preventDefault(); close(false); }
     });
@@ -215,21 +311,44 @@ export function mountLeaderboard(opts: {
     if (!response.ok) throw new Error(String(response.status));
   }
 
-  async function fetchPage(offset: number, ticket: number): Promise<Page | null> {
-    const response = await fetch(`/api/leaderboard?period=${period}&offset=${offset}`);
+  async function fetchPage(offset: number, ticket: number, limit = 10): Promise<Page | null> {
+    const response = await fetch(`/api/leaderboard?period=${period}&offset=${offset}&limit=${limit}&summary=${opts.onStanding ? 1 : 0}`, {
+      headers: { 'X-Player-Id': mine.id },
+    });
     if (ticket !== job) return null;
     if (!response.ok) throw new Error(String(response.status));
-    return response.json() as Promise<Page>;
+    const page: Page = await response.json();
+    return ticket === job ? page : null;
   }
 
   async function reload() {
     const ticket = ++job;
     busy = true;
     try {
-      const page = await fetchPage(0, ticket);
+      // Refresh the loaded range as a single snapshot. Never paint a partial response.
+      const target = Math.max(rendered.length, !hintSeen && opts.wins() && periods.clientHeight ? 100 : 10);
+      const page = await fetchPage(0, ticket, Math.min(100, target));
       if (!page || ticket !== job) return;
-      paint(list, page.rows, mine, 1, true, beginRename);
-      next = page.next;
+      const rows = page.rows;
+      let cursor = page.next;
+      while (cursor !== null && rows.length < target) {
+        const more = await fetchPage(cursor, ticket, Math.min(100, target - rows.length));
+        if (!more || ticket !== job || !more.rows.length) return;
+        rows.push(...more.rows);
+        cursor = more.next;
+      }
+      if (saving || list.querySelector('input')) return;
+      const changed = rows.length !== rendered.length || rows.some((r, i) =>
+        r.id !== rendered[i].id || r.wins !== rendered[i].wins || r.name !== rendered[i].name);
+      if (changed) {
+        const top = list.scrollTop;
+        paint(list, rows, mine, 1, true, beginRename);
+        rendered = rows;
+        list.scrollTop = top;
+      }
+      if (changed || !hintSeen) showOwnRow();
+      opts.onStanding?.(page.standing);
+      next = cursor;
       const empty = period === 'today' ? 'No wins yet today.' :
         period === 'week' ? 'No wins yet this week.' : 'No wins on the board yet.';
       note(page.rows.length ? '' : empty);
@@ -245,7 +364,7 @@ export function mountLeaderboard(opts: {
   }
 
   async function poll() {
-    if (document.hidden || quiet()) { schedule(); return; }
+    if (document.hidden || periods.closest('[hidden]') || busy || saving || quiet()) { schedule(); return; }
     await reload();
   }
 
@@ -259,6 +378,8 @@ export function mountLeaderboard(opts: {
       const page = await fetchPage(offset, ticket);
       if (!page || ticket !== job) return;
       paint(list, page.rows, mine, offset + 1, false, beginRename);
+      rendered.push(...page.rows);
+      if (page.rows.some(row => row.id === mine.id)) showOwnRow();
       next = page.next;
       if (page.rows.length) requestAnimationFrame(() => void loadMore());
     } catch {
@@ -301,6 +422,7 @@ export function mountLeaderboard(opts: {
   document.addEventListener('visibilitychange', () => {
     if (!opts.enabled) return;
     if (document.hidden) { clearTimeout(timer); return; }
+    if (!hintSeen) showOwnRow();
     void poll();
   });
   window.addEventListener('pageshow', (event) => {
@@ -314,8 +436,9 @@ export function mountLeaderboard(opts: {
   })();
 
   return {
+    reveal: showOwnRow,
     refresh() {
-      if (!opts.enabled || document.hidden || quiet()) return;
+      if (!opts.enabled || document.hidden || periods.closest('[hidden]') || quiet()) return;
       void reload();
     },
     publish() {

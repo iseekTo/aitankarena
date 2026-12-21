@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DB_FILE = resolve(ROOT, '.cloudflare', 'dev-d1.sqlite');
-const MIGRATIONS = ['0001_rankings.sql', '0002_revives.sql', '0003_leaderboard.sql', '0004_leaderboard_name.sql', '0005_daily_wins.sql', '0006_replays.sql', '0007_daily_page_requests.sql'];
+const MIGRATIONS = ['0001_rankings.sql', '0002_revives.sql', '0003_leaderboard.sql', '0004_leaderboard_name.sql', '0005_daily_wins.sql', '0006_replays.sql', '0007_daily_page_requests.sql', '0008_player_renames.sql'];
 
 /** Minimal D1 facade: prepare().bind().first/all/run plus batch/exec. */
 export function makeD1(sqlite) {

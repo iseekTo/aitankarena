@@ -4,8 +4,8 @@ import { pages } from './pages.mjs';
 // Track page content, not analytics, CSS, build settings or live player data.
 const replay = ['src/replay*.ts', 'src/config.ts'];
 const sources = {
-  index: ['scripts/home-schema.mjs', 'src/*.ts', ':(exclude)src/rankings.ts', ':(exclude)src/replay-pages.ts', 'public/og/home.jpg'],
-  'ai-tank-rankings': ['src/rankings.ts', 'src/config.ts', 'functions/api/rankings.js'],
+  index: ['scripts/home-schema.mjs', 'src/*.ts', ':(exclude)src/rankings.ts', ':(exclude)src/my-stats.ts', ':(exclude)src/replay-pages.ts', 'public/og/home.jpg'],
+  'ai-tank-rankings': ['src/rankings.ts', 'src/config.ts', 'functions/api/rankings.js', 'src/leaderboard.ts', 'functions/api/leaderboard.js'],
   'kill-cam': [...replay, 'public/ricochet.json'],
   replays: replay,
 };

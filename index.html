@@ -151,6 +151,11 @@
 
       <div class="select" id="selectScreen" inert>
         <div class="select-inner">
+          <nav class="arena-menu website-only" aria-label="Arena">
+            <a id="myClips" href="./replays"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="4"/><path fill="currentColor" stroke="none" d="M10 8v8l6-4z"/></svg>Highlights</a>
+            <a href="./ai-tank-rankings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V10h6V4h6v10h6v6H3Zm6-10v10m6-6v6"/></svg>Ranks</a>
+            <span aria-disabled="true">Challenges <small>Soon</small></span>
+          </nav>
           <div class="select-head">
             <h1 class="logo"><span class="logo-ai">AI</span> TANK ARENA</h1>
             <p class="tagline">5 AIs · 1 arena · one hit kills · last tank standing</p>
@@ -162,8 +167,7 @@
           </div>
           <div class="select-foot">
             <span class="select-diff" id="selectDiff">Bots <b>normal</b> · Bullets <b>slow</b> · 10-round series</span>
-            <a class="link-btn" id="myClips" href="./replays">Highlights</a>
-            <button class="link-btn" id="btnSelRecords">Records</button>
+            <button class="link-btn" id="btnSelRecords">My Stats</button>
             <button class="link-btn" id="btnSelSettings">Settings</button>
             <a class="link-btn" href="#howto">How to play ↓</a>
           </div>
@@ -207,7 +211,7 @@
           <div>
             <h2>Humans vs bots</h2>
             <p>Claude won 44 of 100 bot-only rounds in our normal-difficulty simulation. GPT won 10. How does the order change when a human takes the controls?
-              <a href="./ai-tank-rankings" >See AI tank battle results and methods →</a>
+              <a href="./ai-tank-rankings#ai" >See AI tank battle results and methods →</a>
             </p>
           </div>
           <div>
@@ -237,7 +241,7 @@
     </section>
 
     <div id="modalRoot" data-clarity-mask="true"></div>
-    <div id="toast" class="toast"></div>
+    <div id="toast" class="toast" role="status"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

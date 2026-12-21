@@ -30,7 +30,7 @@ function tankPicker(): Plugin {
 
 // Relative base so the build works on aitankarena.com and inside portal iframes (CrazyGames etc.)
 export default defineConfig(({ mode }) => {
-  const input = entries(process.cwd()).filter(file => mode !== 'crazygames' || !['replays.html', 'kill-cam.html', 'ai-tank-rankings.html'].includes(file));
+  const input = entries(process.cwd()).filter(file => mode !== 'crazygames' || !['my-stats.html', 'replays.html', 'kill-cam.html', 'ai-tank-rankings.html'].includes(file));
   return {
     base: './',
     define: { __ARENA_VERSION__: JSON.stringify(pkg.version) },

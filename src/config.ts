@@ -99,3 +99,6 @@ export const MODELS: ModelDef[] = [
 ];
 
 export const MODEL_BY_ID = Object.fromEntries(MODELS.map((m) => [m.id, m])) as Record<ModelId, ModelDef>;
+
+// Display order only. The game and saved replays rely on the original MODELS order.
+export const TABLE_ORDER: ModelId[] = ['gemini', 'gpt', 'deepseek', 'grok', 'claude'];

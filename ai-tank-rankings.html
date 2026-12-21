@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>AI Tank Arena Rankings – Which Bot Wins the Most?</title>
-    <meta name="description" content="Compare human tank picks, bot win rates, kills and survival times in AI Tank Arena. Explore daily results by date, difficulty and bullet speed." />
+    <title>Player Ranks &amp; AI Tank Rankings | AI Tank Arena</title>
+    <meta name="description" content="See player rankings for today, this week and all time. Compare AI tank picks, win rates, kills and survival by date, difficulty and bullet speed." />
     <link rel="canonical" href="https://aitankarena.com/ai-tank-rankings" />
     <link rel="icon" href="./favicon.svg" />
     <link rel="stylesheet" href="./src/style.css" />
@@ -15,7 +15,26 @@
     <main class="page-wrap rankings">
       <nav class="page-top"><a class="brand" href="./"><span class="brand-badge">AI</span><span class="brand-name">TANK ARENA</span></a><a class="btn btn-sm" href="./">Play now</a></nav>
       <article class="panel page-doc">
-        <h1>AI Tank Arena Rankings</h1>
+        <h1>Ranks</h1>
+        <nav class="rank-tabs" aria-label="Rankings">
+          <a href="#players" aria-current="page">Players</a><a href="#ai">AI Tanks</a>
+        </nav>
+        <section id="player-board" aria-label="Player rankings" hidden>
+          <div class="board-tools">
+            <div class="lb-periods" id="periods" role="group" aria-label="Rank by wins">
+              <button data-period="today" aria-pressed="false">Today</button>
+              <button data-period="week" aria-pressed="false">This week</button>
+              <button data-period="all" aria-pressed="true">All time</button>
+            </div>
+            <button id="update-board">Refresh</button>
+          </div>
+          <div class="standing"><strong id="place">Your rank</strong><span id="gap"></span><a href="./my-stats">My Stats →</a></div>
+          <div class="lb-head"><span>Rank</span><span>Player</span><span class="lb-num">Wins</span></div>
+          <ol id="players-list" class="lb-list"></ol>
+          <p id="board-status" role="status">Loading players…</p>
+          <p class="period-note">Days start at midnight UTC. Weeks start on Monday.</p>
+        </section>
+        <section id="bot-board" aria-label="AI tank rankings">
         <p>Which bot wins the most? Compare the four computer opponents in each reported round with the tank a human chose to drive.</p>
         <div class="filters">
           <label>Day (UTC)<input id="day" type="date" required /></label>
@@ -44,6 +63,7 @@
         <p>A series has ten rounds. Each result counts on the UTC day it arrives. A series finish counts when round ten arrives, using that round’s filters. An unfinished series can still contribute rounds. One arena has changing maze layouts. Average survival uses the game clock, including time until the round ends for survivors.</p>
         <p>These are browser-reported results from website games with a human player. Reports may be missing or inaccurate. Small samples and player choices can affect win rates. The bots use scripted strategies, so the results measure gameplay only.</p>
         <p><a href="./gpt-vs-claude-game">Compare the bot styles</a> · <a href="./fun-ai-benchmark-games">About game benchmarks</a> · <a href="./privacy">Privacy</a></p>
+        </section>
       </article>
     </main>
     <script type="module" src="./src/rankings.ts"></script>

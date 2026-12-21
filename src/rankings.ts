@@ -1,4 +1,6 @@
-import { MODEL_BY_ID, type ModelId } from './config';
+import { mountLeaderboard, type Standing } from './leaderboard';
+import { loadStats } from './storage';
+import { MODEL_BY_ID, TABLE_ORDER, type ModelId } from './config';
 
 interface Row {
   model: ModelId;
@@ -18,8 +20,6 @@ interface Report {
   choice: number | null;
 }
 
-// Presentation only. The game and saved replays rely on their own model order.
-const tableOrder: Record<ModelId, number> = { gemini: 0, gpt: 1, deepseek: 2, grok: 3, claude: 4 };
 const today = () => new Date().toISOString().slice(0, 10);
 const day = document.querySelector<HTMLInputElement>('#day')!;
 const level = document.querySelector<HTMLSelectElement>('#level')!;
@@ -43,7 +43,7 @@ function leaders(rows: Row[], key: 'picks' | 'botWins') {
 function render(report: Report) {
   const { rounds, completed, humans, draws } = report.summary;
   const bots = rounds - humans - draws;
-  const rows = [...report.rows].sort((a, b) => tableOrder[a.model] - tableOrder[b.model]);
+  const rows = [...report.rows].sort((a, b) => TABLE_ORDER.indexOf(a.model) - TABLE_ORDER.indexOf(b.model));
   document.querySelector('#totals')!.textContent = `${rounds} rounds · ${completed} series finishes · ${humans} human wins · ${bots} bot wins · ${draws} draws`;
   const bars = document.querySelectorAll<HTMLElement>('.outcomes span');
   bars[0].style.width = `${100 * humans / rounds}%`;
@@ -85,7 +85,7 @@ async function refresh(reset = true) {
   if (reset) results.hidden = true;
   if (!day.validity.valid) { status.textContent = 'Choose a valid UTC day.'; return; }
   if (import.meta.env.VITE_RANKINGS !== 'true') { status.textContent = 'Community reporting is offline.'; return; }
-  if (document.hidden) return;
+  if (document.hidden || bots.hidden) return;
   if (retryAfter > Date.now()) {
     status.textContent = 'Rate limit reached. Refresh paused.';
     timer = window.setTimeout(() => refresh(false), retryAfter - Date.now());
@@ -133,4 +133,46 @@ day.onchange = () => { following = day.value === today(); void refresh(); };
 live.onclick = () => { following = true; void refresh(); };
 level.onchange = speed.onchange = () => void refresh();
 document.addEventListener('visibilitychange', () => void refresh(false));
-void refresh();
+
+const players = document.getElementById('player-board')!;
+const bots = document.getElementById('bot-board')!;
+let board: ReturnType<typeof mountLeaderboard> | undefined;
+
+function showStanding(row?: Standing | null) {
+  document.getElementById('place')!.textContent = row ? `Your rank  #${row.place}` : 'Your rank  —';
+  const gap = document.getElementById('gap')!;
+  if (!row) {
+    gap.textContent = row === null ? 'Win a round to join this board.' : '';
+    return;
+  }
+  const wins = row.previous === null ? 0 : row.previous - row.wins + 1;
+  gap.textContent = wins ? `${wins} more win${wins === 1 ? '' : 's'} to pass #${row.place - 1}` : 'You’re in the lead!';
+}
+
+function switchBoard() {
+  const ai = location.hash === '#ai';
+  players.hidden = ai;
+  bots.hidden = !ai;
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('.rank-tabs a')) {
+    if (link.hash === (ai ? '#ai' : '#players')) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  if (ai) { void refresh(); return; }
+  clearTimeout(timer);
+  pending?.abort();
+  pending = undefined;
+  if (board) { board.refresh(); return; }
+  board = mountLeaderboard({
+    list: document.getElementById('players-list')!,
+    periods: document.getElementById('periods')!,
+    status: document.getElementById('board-status')!,
+    refreshBtn: document.getElementById('update-board')!,
+    enabled: true,
+    wins: () => loadStats().you.wins,
+    winDays: () => loadStats().winDays,
+    streak: () => loadStats().you.bestStreak,
+    onStanding: showStanding,
+  });
+}
+window.addEventListener('hashchange', switchBoard);
+switchBoard();

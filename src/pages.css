@@ -57,3 +57,7 @@ body { opacity: 1; }
 .replay-release .release-links {display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:16px 0 22px}
 .replay-release .release-links .btn {text-decoration:none}
 .replay-release li {margin:10px 0}
+
+@media (max-width:590px) {
+  .page-wrap:is(.rankings, .my-stats) .page-top .brand-name { display:inline; font-size:15px; }
+}

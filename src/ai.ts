@@ -168,12 +168,14 @@ export class Brain {
   constructor(private readonly g: Game, private readonly t: Tank, difficulty: Difficulty, seed: number) {
     this.p = PERSONALITIES[t.model.id];
     const base = DIFFICULTY[difficulty];
+    // Scale bot responsiveness and precision without changing player controls or physics.
+    const strength = t.model.id === 'gpt' ? 1.2 : t.model.id === 'claude' ? 0.8 : 1;
     this.d = {
       ...base,
-      reaction: base.reaction * this.p.reactionMul,
-      lapse: base.lapse * this.p.reactionMul,
-      noise: base.noise * this.p.aimMul,
-      trigger: base.trigger * this.p.aimMul,
+      reaction: base.reaction * this.p.reactionMul / strength,
+      lapse: base.lapse * this.p.reactionMul / strength,
+      noise: base.noise * this.p.aimMul / strength,
+      trigger: base.trigger * this.p.aimMul / strength,
       horizon: Math.min(THREAT_K, base.horizon + this.p.horizonBonus),
     };
     this.rng = mulberry32(seed);

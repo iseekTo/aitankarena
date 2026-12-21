@@ -1,5 +1,6 @@
+import { trackEvent } from './events';
 import { channelButtons } from './share';
-import { replayKeys, clock, distance, matchup, title, type Replay } from './replay';
+import { category, replayKeys, clock, distance, matchup, title, type Replay } from './replay';
 import { ReplayScene, exportVideo, videoType } from './replay-render';
 import './replay.css';
 
@@ -54,7 +55,8 @@ function sharing(panel: HTMLElement, clip: Replay, url: string, signal: AbortSig
     return (pending ??= createLink());
   }
   if (!url) void getLink();
-  const channels = channelButtons(async (destination) => {
+  const channels = channelButtons(async (destination, method) => {
+    trackEvent('replay_share', { clip_type: category(clip), method });
     feedback.textContent = '';
     if (url) {
       window.open(destination(url), '_blank', 'noopener,noreferrer');
@@ -71,6 +73,7 @@ function sharing(panel: HTMLElement, clip: Replay, url: string, signal: AbortSig
   panel.querySelector('.reel-share-heading')!.after(channels);
   let reset = 0;
   copy.onclick = async () => {
+    trackEvent('replay_share', { clip_type: category(clip), method: 'copy' });
     clearTimeout(reset);
     feedback.textContent = '';
     copy.disabled = true;
@@ -164,6 +167,7 @@ export function player(root: HTMLElement, clip: Replay, demo = false, sharedUrl 
         : 'Recording 7 seconds. Keep this tab open.';
     try {
       await exportVideo(scene, controller.signal, updatePosition);
+      trackEvent('replay_download', { clip_type: category(clip) });
       status.textContent = 'Video ready. Check your downloads.';
     } catch {
       status.textContent = 'Recording interrupted. Keep the page visible and try again.';
@@ -184,6 +188,11 @@ export function player(root: HTMLElement, clip: Replay, demo = false, sharedUrl 
   seek(1);
   pause();
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches || !demo) run();
+  if (!demo) {
+    const clip_type = category(clip);
+    const plays = { wins: 'victory_play', deaths: 'kill_cam_play', kills: 'kill_replay_play' } as const;
+    trackEvent(sharedUrl ? 'shared_replay_view' : plays[clip_type], { clip_type });
+  }
   return () => {
     pause();
     controller.abort();

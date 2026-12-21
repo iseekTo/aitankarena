@@ -1,3 +1,4 @@
+import { trackEvent } from './events';
 import { replayKeys, category, clock, library, title, matchup, readVictory, removeClip, type Replay } from './replay';
 import { player, watch } from './replay-ui';
 import { ReplayScene } from './replay-render';
@@ -196,6 +197,7 @@ if (list) {
     document.getElementById('shared')!.hidden = false;
     void load(document.getElementById('viewer')!, id);
   }
+  if (!id) trackEvent('highlights_open');
   collection(list);
   window.addEventListener('storage', (e) => {
     if (!e.key || e.key.startsWith('ata:clip:')) collection(list);

@@ -1,4 +1,7 @@
 import './analytics.css';
+import { consentKey, enableEvents, stopEvents, trackEvent } from './events';
+
+const ga = import.meta.env.VITE_GA_ID?.trim();
 
 // Even a production build may be running in a preview or in a portal.
 if (location.origin === 'https://aitankarena.com' && window.top === window) {
@@ -13,11 +16,12 @@ if (location.origin === 'https://aitankarena.com' && window.top === window) {
 }
 
 async function setupConsent(allowed) {
-  const key = 'ata.analytics.v1';
+  const key = consentKey;
   const read = () => {
     try { return localStorage.getItem(key); } catch { return null; }
   };
   const settings = document.getElementById('analytics-settings');
+  if (read() !== 'yes') stopEvents();
   if (read() === 'no' && !settings) return;
   let mode = 'ask';
   if (navigator.globalPrivacyControl || navigator.doNotTrack === '1') {
@@ -32,6 +36,7 @@ async function setupConsent(allowed) {
     } catch { /* Missing edge policy falls back to explicit consent. */ }
   }
   if (mode === 'off') {
+    stopEvents();
     if (settings) settings.insertAdjacentHTML('beforeend', '<p>Optional analytics are off because of your browser privacy signal.</p>');
     return;
   }
@@ -45,7 +50,7 @@ async function setupConsent(allowed) {
     panel.className = settings ? 'analytics-choice' : 'analytics-choice analytics-banner';
     panel.setAttribute('aria-label', 'Optional analytics');
     panel.innerHTML = `
-      <p>Allow analytics cookies and session recordings? Decline turns off optional analytics.
+      <p>Allow analytics cookies, gameplay events and session recordings? Decline turns off optional analytics.
         <a href="/privacy#analytics-settings">Privacy details</a></p>
       <div><button type="button" value="no">Decline</button>
       <button type="button" value="yes">Allow</button></div>`;
@@ -87,6 +92,8 @@ async function setupConsent(allowed) {
 }
 
 function disableAnalytics() {
+  stopEvents();
+  if (ga) window['ga-disable-' + ga] = true;
   window.pvuv?.('consent', 'denied');
   window.clarity?.('consentv2', { ad_Storage: 'denied', analytics_Storage: 'denied' });
   for (const cookie of document.cookie.split(';')) {
@@ -119,12 +126,36 @@ function startAnalytics(basic, pvuvLoaded = false) {
   window.clarity.q = [];
   window.clarity('consentv2', { ad_Storage: 'denied', analytics_Storage: 'granted' });
   load('https://www.clarity.ms/tag/zps2br00m2');
-  const ga = import.meta.env.VITE_GA_ID?.trim();
+
   if (ga && /^G-[A-Z0-9]+$/i.test(ga)) {
     window.dataLayer = window.dataLayer || [];
     window.gtag = function () { window.dataLayer.push(arguments); };
+    window['ga-disable-' + ga] = false;
+    window.gtag('consent', 'default', {
+      analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
+    });
     window.gtag('js', new Date());
-    window.gtag('config', ga, { allow_google_signals: false, allow_ad_personalization_signals: false });
+    window.gtag('config', ga, {
+      allow_google_signals: false, allow_ad_personalization_signals: false,
+      page_location: location.origin + location.pathname,
+      page_referrer: document.referrer ? new URL(document.referrer).origin : '',
+    });
     load('https://www.googletagmanager.com/gtag/js?id=' + ga);
   }
+  const waiting = [];
+  enableEvents((name, params) => {
+    try { window.gtag?.('event', name, params); } catch { /* Provider blocked. */ }
+    if (window.pvuv) window.pvuv('event', name, params);
+    else if (waiting.length < 40) waiting.push([name, params]);
+  });
+  document.querySelector('script[data-site="KeH3zZ5H"]')?.addEventListener('load', () => {
+    if (localStorage.getItem(consentKey) !== 'yes') return;
+    for (const [name, params] of waiting) window.pvuv?.('event', name, params);
+    waiting.length = 0;
+  }, { once: true });
+  document.addEventListener('click', e => {
+    const link = e.target.closest?.('a[href]');
+    if (link?.href === location.origin + '/replays') trackEvent('highlights_click');
+  }, true);
+  if (location.pathname === '/ai-tank-rankings') trackEvent('leaderboard_open');
 }

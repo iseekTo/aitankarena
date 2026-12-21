@@ -35,3 +35,29 @@ SELECT day, page, requests FROM daily_page_requests ORDER BY day DESC, requests 
 ```
 
 The optional analytics policy uses Cloudflare country metadata in `functions/traffic.js`. Review the cookieless market list before rollout. Missing locations require opt-in. Browser privacy signals and saved refusals disable third-party analytics. The query-free public pages are eligible for optional analytics. Replay pages and invite links are excluded.
+
+### Gameplay events
+
+The Worker build reads the public ID `G-ZNXTCCG4LN` from `.env.worker`. Set an empty VITE_GA_ID in the build environment to disable GA4. Keep enhanced measurement off for this stream. Confirm delivery in GA4 Realtime after an authorized release.
+
+Call `trackEvent` in `src/events.ts` for game actions. GA4 and PVUV receive these events only after opt-in. The regional cookieless mode counts visits only. Replay and invitation pages load no provider scripts. For opted-in visitors, up to 40 sanitized events wait in session storage for the next eligible page in that tab. Closing the tab can lose those events. Deferred events have the receiving page's context. Never send names, raw URLs, IDs or tokens as gameplay fields.
+
+| Event | Trigger | Fields |
+| --- | --- | --- |
+| tank_select | Tank card selection | tank |
+| game_start | First countdown of a series, including a restart | tank, difficulty |
+| round_end | Player round resolved | tank, difficulty, round_number, outcome, kills |
+| series_complete | Last round resolved | tank, difficulty, wins |
+| highlights_click | Click a link to the library on an instrumented page | — |
+| highlights_open | Library opens without a shared ID, including direct visits | — |
+| kill_cam_play, kill_replay_play, victory_play | Local death, kill or victory playback starts, excluding demos | clip_type |
+| replay_share | Social or copy button pressed, regardless of completion | clip_type, method |
+| shared_replay_view | Shared clip loaded and playback started | clip_type |
+| replay_download | Video export succeeded | clip_type |
+| revive_invite | Invite creation succeeded. The current UI has no creation button | tank, round_number |
+| revive_claim | First successful claim | — |
+| leaderboard_open | Rankings page with analytics enabled | — |
+| my_stats_click | Records or My Stats button pressed on tank selection | — |
+| settings_open | Settings opened | — |
+
+Use game_start → round_end → series_complete for the play funnel. Review highlights_click → highlights_open → playback → replay_share separately. Shared views measure reach and cannot be attributed to individual shares. The six event dimensions are tank, difficulty, round_number, outcome, clip_type and method. Sum kills across rounds and wins across completed series.

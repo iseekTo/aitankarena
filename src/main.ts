@@ -1,3 +1,4 @@
+import { trackEvent } from './events';
 import { Recorder, keep, keepVictory, death, type Replay } from './replay';
 import { watch } from './replay-ui';
 import { drawWin, shareWin } from './first-win';
@@ -252,6 +253,9 @@ function startRound() {
   if (game.phase !== 'preview') return;
   sfx.unlock();
   game.begin();
+  if (series?.round === 1 && screen === 'play') {
+    trackEvent('game_start', { tank: series.player, difficulty: game.opts.difficulty });
+  }
   lastCount = 99;
   platform.gameplayStart();
 }
@@ -304,6 +308,14 @@ function handleRoundEnd(winner: number) {
   if (p && w === p && stats.you.wins === 1) {
     stats.firstWin = { round: stats.you.rounds, tank: p.model.id };
     updateWinRecord();
+  }
+  if (p) {
+    const context = { tank: p.model.id, difficulty: game.opts.difficulty };
+    trackEvent('round_end', { ...context, round_number: series.round, kills: p.kills,
+      outcome: !w ? 'draw' : w === p ? 'win' : 'loss' });
+    if (series.round === ROUNDS_PER_SERIES) {
+      trackEvent('series_complete', { ...context, wins: series.youWins });
+    }
   }
   saveStats(stats);
   if (p && w === p) ranks.publish();
@@ -681,6 +693,7 @@ function button(label: string, cls: string, onClick: (b: HTMLButtonElement) => v
 }
 
 function openSettings() {
+  trackEvent('settings_open');
   sfx.click();
   const body = document.createElement('div');
   body.style.display = 'contents';
@@ -842,6 +855,7 @@ function renderCards() {
 
 function selectCard(i: number) {
   selIndex = (i + MODELS.length) % MODELS.length;
+  trackEvent('tank_select', { tank: MODELS[selIndex].id });
   document.querySelectorAll<HTMLElement>('#cards .card').forEach((c, j) => c.classList.toggle('sel', j === selIndex));
   sfx.click();
 }
@@ -1022,11 +1036,14 @@ $('btnRecords').onclick = () => openRecords();
 $('btnShare').onclick = () => openShare();
 $('btnHome').onclick = () => { if (screen === 'play') { sfx.click(); openSelect(); } };
 $('btnDeploy').onclick = () => deploy(MODELS[selIndex].id);
-$('btnSelRecords').onclick = () => openRecords();
+$('btnSelRecords').onclick = () => {
+  trackEvent('my_stats_click');
+  openRecords();
+};
 $('btnSelSettings').onclick = () => openSettings();
 $('cards').addEventListener('click', (e) => {
   const c = (e.target as HTMLElement).closest<HTMLElement>('.card');
-  if (c) selectCard(Number(c.dataset.i));
+  if (c && e.detail < 2) selectCard(Number(c.dataset.i));
 });
 $('cards').addEventListener('dblclick', (e) => {
   const c = (e.target as HTMLElement).closest<HTMLElement>('.card');

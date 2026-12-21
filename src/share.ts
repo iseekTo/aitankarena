@@ -172,7 +172,7 @@ const socialMarks: Record<string, string> = {
   reddit: '<path d="m12 9 1.6-6 4.5 1" stroke="currentColor" stroke-width="1.5" fill="none"/><circle cx="19" cy="4" r="2"/><circle cx="3.5" cy="12" r="2.6"/><circle cx="20.5" cy="12" r="2.6"/><ellipse cx="12" cy="14.5" rx="9" ry="6.4"/><g fill="#ff4500"><circle cx="8.5" cy="13.5" r="1.5"/><circle cx="15.5" cy="13.5" r="1.5"/></g><path d="M9 17q3 2 6 0" stroke="#ff4500" stroke-width="1.3" fill="none"/>',
 };
 
-export function channelButtons(onShare: (destination: (url: string) => string) => void) {
+export function channelButtons(onShare: (destination: (url: string) => string, method: string) => void) {
   const channels = document.createElement('div');
   channels.className = 'share-socials';
   for (const sc of SOCIAL) {
@@ -180,7 +180,7 @@ export function channelButtons(onShare: (destination: (url: string) => string) =
     button.className = 'soc-' + sc.id;
     button.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${socialMarks[sc.id]}</svg>`;
     button.append(sc.label);
-    button.onclick = () => onShare(url => sc.url('', url));
+    button.onclick = () => onShare(url => sc.url('', url), sc.id);
     channels.append(button);
   }
   return channels;

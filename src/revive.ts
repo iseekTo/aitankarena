@@ -1,3 +1,4 @@
+import { trackEvent } from './events';
 import type { ModelId } from './config';
 
 const CLIENT_ID_KEY = 'ata.revive.client.v1';
@@ -95,7 +96,9 @@ export async function createReviveInvite(input: ReviveInviteInput): Promise<Revi
   }).catch(() => null);
   if (!response || !response.ok) return null;
   const data = await response.json().catch(() => null) as { token?: unknown } | null;
-  return data && typeof data.token === 'string' ? { token: data.token } : null;
+  if (!data || typeof data.token !== 'string') return null;
+  trackEvent('revive_invite', { tank: input.player, round_number: input.round });
+  return { token: data.token };
 }
 
 export async function claimReviveLink(token: string, clientId: string): Promise<ReviveClaimResult> {
@@ -115,6 +118,7 @@ export async function claimReviveLink(token: string, clientId: string): Promise<
   if (response.status === 404) return { status: 'invalid' };
   if (response.status === 409 && data?.reason === 'self') return { status: 'self', meta };
   if (!response.ok) return { status: 'offline' };
+  if (data?.claimed === true) trackEvent('revive_claim');
   return { status: data?.claimed === true ? 'claimed' : 'already', meta };
 }
 

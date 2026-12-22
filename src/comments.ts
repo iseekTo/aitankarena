@@ -1,3 +1,4 @@
+import { t as tr, phrase, locale } from './i18n';
 // Comment board. v1 persists to localStorage behind a store interface so a
 // shared backend (API + DB + anti-spam) can replace LocalCommentStore later.
 
@@ -40,6 +41,12 @@ const SITE_OWNER_NAME = import.meta.env.VITE_SITE_OWNER_NAME?.trim().toLocaleLow
 
 function timeAgo(ts: number): string {
   const s = Math.max(1, Math.floor((Date.now() - ts) / 1000));
+  if (locale!=='en' && s>=60) {
+    const relative = new Intl.RelativeTimeFormat(locale);
+    if (s<3600) return relative.format(-Math.floor(s/60),'minute');
+    if (s<86400) return relative.format(-Math.floor(s/3600),'hour');
+    return relative.format(-Math.floor(s/86400),'day');
+  }
   if (s < 60) return 'just now';
   const m = Math.floor(s / 60);
   if (m < 60) return `${m}m ago`;
@@ -60,7 +67,7 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: s
 function form(onSubmit: (name: string, text: string) => void, compact: boolean, placeholder: string, onCancel?: () => void): HTMLFormElement {
   const f = h('form', compact ? 'c-form c-form-reply' : 'c-form');
   const name = h('input', 'g-input');
-  name.placeholder = 'Name (optional)';
+  name.placeholder = tr('Name (optional)');
   name.maxLength = NAME_MAX;
   name.value = localStorage.getItem('ata.commentName') ?? '';
   const ta = h('textarea', 'g-input');
@@ -73,12 +80,12 @@ function form(onSubmit: (name: string, text: string) => void, compact: boolean, 
   ta.addEventListener('input', () => (count.textContent = `${ta.value.length}/${TEXT_MAX}`));
   const actions = h('div', 'c-actions');
   if (onCancel) {
-    const cancel = h('button', 'btn btn-ghost btn-sm', 'Cancel');
+    const cancel = h('button', 'btn btn-ghost btn-sm', tr('Cancel'));
     cancel.type = 'button';
     cancel.onclick = onCancel;
     actions.append(cancel);
   }
-  const submit = h('button', 'btn btn-sm', compact ? 'Reply' : 'Post');
+  const submit = h('button', 'btn btn-sm', compact ? tr('Reply') : tr('Post'));
   submit.type = 'submit';
   actions.append(submit);
   row.append(count, actions);
@@ -99,17 +106,17 @@ function form(onSubmit: (name: string, text: string) => void, compact: boolean, 
 export function mountComments(root: HTMLElement, store: CommentStore) {
   root.innerHTML = '';
   const header = h('div', 'panel-h');
-  header.innerHTML = '<span>Comments</span><small>No login needed</small>';
+  header.innerHTML = `<span>${tr('Comments')}</span><small>${tr('No login needed')}</small>`;
   const list = h('div', 'c-list');
   const main = form(async (name, text) => {
     await store.add({ parentId: null, name, text });
     void render();
-  }, false, 'Share your strategy, report a bug, or trash-talk the bots…');
+  }, false, tr('Share your strategy, report a bug, or trash-talk the bots…'));
   root.append(header, main, list);
 
   function item(c: Comment, replies: Comment[]): HTMLElement {
     const wrap = h('article', 'c-item');
-    const display = c.name || 'Anonymous Tanker';
+    const display = c.name || tr('Anonymous Tanker');
     let hash = 0;
     for (const ch of display) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
     const av = h('div', 'c-avatar', display.charAt(0).toUpperCase());
@@ -119,12 +126,12 @@ export function mountComments(root: HTMLElement, store: CommentStore) {
     meta.append(h('b', 'c-name', display));
     const isOwner = c.owner === true || (!!SITE_OWNER_NAME && display.trim().toLocaleLowerCase() === SITE_OWNER_NAME);
     if (isOwner) {
-      meta.append(h('span', 'c-owner', 'Site Owner'));
+      meta.append(h('span', 'c-owner', tr('Site Owner')));
       wrap.classList.add('is-owner');
     }
     meta.append(h('span', 'c-time', timeAgo(c.ts)));
     const text = h('p', 'c-text', c.text);
-    const replyBtn = h('button', 'c-reply-btn', 'Reply');
+    const replyBtn = h('button', 'c-reply-btn', tr('Reply'));
     replyBtn.type = 'button';
     const slot = h('div', 'c-reply-slot');
     replyBtn.onclick = () => {
@@ -132,7 +139,7 @@ export function mountComments(root: HTMLElement, store: CommentStore) {
       const f = form(async (name, t) => {
         await store.add({ parentId: c.parentId ?? c.id, name, text: t });
         void render();
-      }, true, `Reply to ${display}…`, () => (slot.innerHTML = ''));
+      }, true, phrase('replyTo',`Reply to ${display}…`,display), () => (slot.innerHTML = ''));
       slot.append(f);
       (f.querySelector('textarea') as HTMLTextAreaElement).focus();
     };
@@ -151,7 +158,7 @@ export function mountComments(root: HTMLElement, store: CommentStore) {
     const top = all.filter((c) => !c.parentId).sort((a, b) => b.ts - a.ts);
     list.innerHTML = '';
     if (!top.length) {
-      list.append(h('p', 'c-empty', 'No comments yet — be the first to report from the arena.'));
+      list.append(h('p', 'c-empty', tr('No comments yet — be the first to report from the arena.')));
       return;
     }
     for (const c of top) {

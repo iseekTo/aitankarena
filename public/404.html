@@ -17,13 +17,14 @@
       font: 1000 clamp(86px, 24vw, 170px)/1 system-ui; color: #ffc93c; margin: .18em 0; text-shadow: 0 .055em #885013 }
     img { width: .87em; height: .87em; transform: rotate(-14deg) }
     h1 { font-size: clamp(26px, 6vw, 40px); margin: 0; letter-spacing: -.04em }
-    p { margin: 6px auto 28px; color: #b4c2dc; max-width: 34ch }
-    nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px }
-    a { border: 1px solid #7384a8; border-radius: 10px; padding: 12px 20px; color: inherit; text-decoration: none; font-weight: 750 }
-    a:first-child { background: #ffc93c; color: #111727; border-color: #ffc93c; box-shadow: 0 4px #9d5c10 }
-    a:hover, a:focus-visible { outline: 3px solid #fff; outline-offset: 4px }
+    main p { margin: 6px auto 28px; color: #b4c2dc; max-width: 34ch }
+    main nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px }
+    main a { border: 1px solid #7384a8; border-radius: 10px; padding: 12px 20px; color: inherit; text-decoration: none; font-weight: 750 }
+    main a:first-child { background: #ffc93c; color: #111727; border-color: #ffc93c; box-shadow: 0 4px #9d5c10 }
+    main a:hover, a:focus-visible { outline: 3px solid #fff; outline-offset: 4px }
+
   </style>
-</head>
+<script src="/theme.js"></script><link rel="stylesheet" href="/theme.css"></head>
 <body>
   <main>
     <header><b>AI</b> TANK ARENA</header>
@@ -32,5 +33,28 @@
     <p>This page is outside the arena. Choose a tank or check the latest results.</p>
     <nav><a href="/">Play now</a><a href="/ai-tank-rankings">AI rankings</a></nav>
   </main>
+<footer class="site-foot website-only" lang="en">
+    <div class="foot-head">
+      <h2>AI Tank Arena</h2>
+      <div class="foot-settings"><details class="languages"><summary aria-label="Language"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>English</summary>
+    <div><a lang="en" hreflang="en" href="/" aria-current="page">English</a><a lang="es" hreflang="es" href="/es/">Español</a><a lang="pt-BR" hreflang="pt-BR" href="/pt-br/">Português (Brasil)</a><a lang="ko" hreflang="ko" href="/ko/">한국어</a><a lang="zh-Hans" hreflang="zh-Hans" href="/zh/">简体中文</a></div></details><label class="shot-theme">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path data-mode="system" d="M3 4h18v13H3zM12 17v4m-4 0h8"/>
+          <path data-mode="light" d="M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/>
+          <path data-mode="dark" d="M21 14A9.5 9.5 0 0 1 10 3a9.3 9.3 0 1 0 11 11Z"/>
+        </svg>
+        <span aria-hidden="true"></span>
+        <select id="shotTheme" aria-label="Theme" title="Theme">
+          <option value="system">Use system setting</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label></div>
+    </div>
+    <p class="foot-intro">Play a ten-round tank battle or take on a new One Shot puzzle every day. Free in your browser, no account needed.</p>
+    <nav class="foot-links" id="footLinks"><a href="/">Arena</a><a href="/one-shot">One Shot</a><a href="/ai-tank-rankings">Ranks</a><a href="/replays">Highlights</a><a href="/kill-cam">How replays work</a><a href="/changelog">Changelog</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
+    <p class="copyright">© 2026 AI Tank Arena · aitankarena.com</p>
+    <p class="disclaimer">Fan-made game. Not affiliated with or endorsed by OpenAI, Anthropic, Google, DeepSeek or xAI. Tank names are tributes; bots run scripted game AI, not the named models.</p>
+  </footer>
 </body>
 </html>

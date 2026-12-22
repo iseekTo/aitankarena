@@ -16,7 +16,7 @@ export function countPage(request, response, db, ctx) {
   if (!db || !ctx || request.method !== 'GET' || ![200, 304].includes(response.status)) return;
   const url = new URL(request.url);
   if (url.origin !== 'https://aitankarena.com' || !isPublicPagePath(url.pathname)) return;
-  if (url.pathname === '/replays' || url.searchParams.has('revive')) return;
+  if (url.pathname.endsWith('/replays') || url.searchParams.has('revive')) return;
   const dest = request.headers.get('Sec-Fetch-Dest');
   if (dest && dest !== 'document') return;
   if (['Purpose', 'Sec-Purpose'].some(h => /prefetch|prerender/i.test(request.headers.get(h) || ''))) return;

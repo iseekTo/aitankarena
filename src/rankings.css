@@ -38,12 +38,13 @@ body { min-height:100vh; }
 #board-status { text-align:center; padding:34px 0; }
 #player-board .period-note { margin:16px 0 0; color:var(--muted); font-size:14px; }
 @media(max-width:520px) {
-  .board-tools { gap:6px; }
-  .board-tools .lb-periods button { font-size:14px; }
+  .board-tools { gap:6px; flex-wrap:wrap; }
+  .board-tools .lb-periods { flex-basis:240px; }
+  .board-tools .lb-periods button { font-size:14px; white-space:normal; }
   #update-board { padding:5px; font-size:14px; }
   .standing { gap:6px; padding:12px; }
   #gap { order:3; width:100%; }
-  #player-board :is(.lb-head,.lb-row) { padding-inline:4px; grid-template-columns:48px minmax(0,1fr) 48px; }
+  #player-board :is(.lb-head,.lb-row) { padding-inline:4px; grid-template-columns:48px minmax(0,1fr) 68px; }
 }
 
 @media(max-width:370px) {

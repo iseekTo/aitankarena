@@ -1,3 +1,4 @@
+import {t} from './i18n';
 import { LANDSCAPE, PORTRAIT, MODELS, POWER_KINDS } from './config';
 import { Tank } from './game';
 import { generateMaze } from './maze';
@@ -169,7 +170,7 @@ export async function exportVideo(scene: ReplayScene, signal: AbortSignal, updat
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffc93c';
       ctx.font = '46px "Russo One", sans-serif';
-      ctx.fillText(title(c).toUpperCase(), 360, 590 - h / 2, 690);
+      ctx.fillText(t(title(c)).toUpperCase(), 360, 590 - h / 2, 690);
       ctx.drawImage(scene.canvas, 0, 640 - h / 2, 720, h);
       // Watermark disabled for everyone. Restore the matchup import if this becomes a Premium option.
       /*

@@ -28,14 +28,14 @@ test('daily totals count eligible requests without storing identifiers or query 
   const env = { DB: makeD1(sql), ASSETS: { fetch: () => new Response('ok', { headers: { 'Content-Type': 'text/html' } }) } };
   const pending = [];
   const ctx = { waitUntil: p => pending.push(p) };
-  for (const path of ['/', '/?utm_source=test', '/privacy', '/?revive=short', '/replays?id=test', '/replays', '/private', '/assets/example.js']) {
+  for (const path of ['/', '/?utm_source=test', '/privacy', '/one-shot', '/?revive=short', '/replays?id=test', '/replays', '/zh/replays', '/pt-br/replays?id=test', '/private', '/assets/example.js']) {
     await worker.fetch(request(path, { Cookie: 'private=123', 'Sec-GPC': '1' }), env, ctx);
   }
   await worker.fetch(request('/', { 'Sec-Purpose': 'prefetch' }), env, ctx);
   await Promise.all(pending);
   const rows = sql.prepare('SELECT * FROM daily_page_requests ORDER BY page').all();
   assert.deepEqual(Object.keys(rows[0]), ['day','page','requests']);
-  assert.deepEqual(rows.map(row => [row.page, row.requests]), [['/',2], ['/privacy',1]]);
+  assert.deepEqual(rows.map(row => [row.page, row.requests]), [['/',2], ['/one-shot',1], ['/privacy',1]]);
 });
 
 test('the permanent introduction precedes the latest release and its date matches', () => {

@@ -33,7 +33,8 @@ test('lastmod follows page commits, including in shallow production checkouts', 
   commit('old.html', second, page('old') + '<meta http-equiv="refresh" content="0;url=/">');
   commit('verification.html', second);
   const xml = renderSitemap(root, true);
-  assert.deepEqual([...xml.matchAll(/<lastmod>(.*?)<\/lastmod>/g)].map(m => m[1]), [first, second]);
+  assert.deepEqual([...xml.matchAll(/<lastmod>(.*?)<\/lastmod>/g)].map(m => m[1]), [first, first, first, first, first, second]);
+  assert.match(xml, /https:\/\/aitankarena.com\/pt-br\//);
   commit('README.md', '2026-01-03T12:00:00+08:00');
   assert.equal(renderSitemap(root, true), xml);
   commit('new.html', second, page('new'));

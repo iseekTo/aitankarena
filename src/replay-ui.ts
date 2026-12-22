@@ -1,3 +1,5 @@
+import { t as tr, phrase } from './i18n';
+import { dismissPopup, showPopup } from './popup';
 import { trackEvent } from './events';
 import { channelButtons } from './share';
 import { category, replayKeys, clock, distance, matchup, title, type Replay } from './replay';
@@ -9,7 +11,7 @@ function sharing(panel: HTMLElement, clip: Replay, url: string, signal: AbortSig
   const copy = panel.querySelector('button')!;
   const feedback = panel.querySelector('output')!;
   const key = replayKeys.get(clip);
-  const base = location.origin + '/replays?id=';
+  const base = new URL('./replays?id=',location.href).href;
   if (!url && key) {
     try {
       const saved = JSON.parse(localStorage.getItem('link:' + key) || 'null');
@@ -20,7 +22,7 @@ function sharing(panel: HTMLElement, clip: Replay, url: string, signal: AbortSig
   input.onclick = () => input.select();
   let pending: Promise<string> | undefined;
   async function createLink() {
-    input.placeholder = 'Creating link…';
+    input.placeholder = tr('Creating link…');
     try {
       const res = await fetch(clip.v === 2 ? '/api/replays?kind=win' : '/api/replays', {
         method: 'POST',
@@ -41,11 +43,11 @@ function sharing(panel: HTMLElement, clip: Replay, url: string, signal: AbortSig
       input.value = url;
       return url;
     } catch (error) {
-      input.placeholder = 'Click Copy to retry';
+      input.placeholder = tr('Click Copy to retry');
       feedback.textContent =
         error instanceof Error && error.message.startsWith('Too many')
-          ? error.message
-          : 'Could not create link. Please try again.';
+          ? tr(error.message)
+          : tr('Could not create link. Please try again.');
       return '';
     } finally {
       pending = undefined;
@@ -68,7 +70,7 @@ function sharing(panel: HTMLElement, clip: Replay, url: string, signal: AbortSig
     const link = await getLink();
     if (!link) tab?.close();
     else if (tab && !tab.closed) tab.location.replace(destination(link));
-    else feedback.textContent = 'Link ready. Select a channel again or copy the link.';
+    else feedback.textContent = tr('Link ready. Select a channel again or copy the link.');
   });
   panel.querySelector('.reel-share-heading')!.after(channels);
   let reset = 0;
@@ -81,14 +83,14 @@ function sharing(panel: HTMLElement, clip: Replay, url: string, signal: AbortSig
       const link = url || (await getLink());
       if (!link) return;
       await navigator.clipboard.writeText(link);
-      copy.textContent = 'Copied!';
+      copy.textContent = tr('Copied!');
       reset = window.setTimeout(() => {
-        copy.textContent = 'Copy';
+        copy.textContent = tr('Copy');
       }, 2000);
     } catch {
       input.focus();
       input.select();
-      feedback.textContent = 'Link selected. Copy it using your device controls.';
+      feedback.textContent = tr('Link selected. Copy it using your device controls.');
     } finally {
       copy.disabled = false;
     }
@@ -101,18 +103,18 @@ export function player(root: HTMLElement, clip: Replay, demo = false, sharedUrl 
   root.classList.add('reel');
   root.innerHTML = `<div class="reel-info"><strong></strong><span></span></div>
     <div class="reel-screen"></div>
-    <div class="reel-controls"><input aria-label="Replay position" type="range" min="0" max="1000" value="0"><small></small><button>Play</button><button aria-label="Download video">Download</button></div>
+    <div class="reel-controls"><input aria-label="${tr('Replay position')}" type="range" min="0" max="1000" value="0"><small></small><button>${tr('Play')}</button><button aria-label="${tr('Download video')}">${tr('Download')}</button></div>
     <output aria-live="polite"></output>
     <div class="reel-share">
-      <div class="reel-share-heading">Share to <a href="./replays" target="_blank" rel="noopener">My highlights</a></div>
-      <div class="reel-url"><input readonly aria-label="Replay link" placeholder="Creating link…"><button>Copy</button></div>
+      <div class="reel-share-heading">${tr('Share to')} <a href="./replays" target="_blank" rel="noopener">${tr('My highlights')}</a></div>
+      <div class="reel-url"><input readonly aria-label="${tr('Replay link')}" placeholder="${tr('Creating link…')}"><button>${tr('Copy')}</button></div>
       <output aria-live="polite"></output>
     </div>`;
-  root.querySelector('strong')!.textContent = title(clip);
-  root.querySelector('span')!.textContent = matchup(clip);
+  root.querySelector('strong')!.textContent = tr(title(clip));
+  root.querySelector('span')!.textContent = clip.v===2 ? matchup(clip).split(' · ')[0]+' · '+phrase('eliminations',matchup(clip).split(' · ')[1],clip.kills) : matchup(clip);
   const duration = clip.v === 2 ? scene.duration : 4000;
   const info = root.querySelector('small')!;
-  if (clip.v === 1) info.textContent = (clip.via ? '1 bounce · ' : '') + distance(clip) + ' px';
+  if (clip.v === 1) info.textContent = (clip.via ? tr('1 bounce')+' · ' : '') + distance(clip) + ' px';
   root.querySelector('.reel-screen')!.append(scene.canvas);
   const [play, download] = root.querySelectorAll('.reel-controls button') as NodeListOf<HTMLButtonElement>;
   const range = root.querySelector('input')!,
@@ -133,7 +135,7 @@ export function player(root: HTMLElement, clip: Replay, demo = false, sharedUrl 
   function pause() {
     cancelAnimationFrame(raf);
     raf = 0;
-    play.textContent = progress >= 1 ? 'Replay' : 'Play';
+    play.textContent = progress >= 1 ? tr('Replay') : tr('Play');
   }
   function tick(now: number) {
     if (controller.signal.aborted) return;
@@ -144,7 +146,7 @@ export function player(root: HTMLElement, clip: Replay, demo = false, sharedUrl 
   function run() {
     if (progress >= 1) seek(0);
     start = performance.now() - progress * duration;
-    play.textContent = 'Pause';
+    play.textContent = tr('Pause');
     raf = requestAnimationFrame(tick);
   }
   play.onclick = () => {
@@ -156,21 +158,21 @@ export function player(root: HTMLElement, clip: Replay, demo = false, sharedUrl 
   };
   if (!videoType()) {
     download.disabled = true;
-    download.title = 'Video export is unavailable in this browser';
+    download.title = tr('Video export is unavailable in this browser');
   }
   download.onclick = async () => {
     pause();
     play.disabled = download.disabled = range.disabled = true;
     status.textContent =
       clip.v === 2
-        ? 'Recording the full round (' + clock(duration) + '). Keep this tab open.'
-        : 'Recording 7 seconds. Keep this tab open.';
+        ? phrase('recording','Recording the full round (' + clock(duration) + '). Keep this tab open.',clock(duration))
+        : phrase('recording','Recording 7 seconds. Keep this tab open.','7 s');
     try {
       await exportVideo(scene, controller.signal, updatePosition);
       trackEvent('replay_download', { clip_type: category(clip) });
-      status.textContent = 'Video ready. Check your downloads.';
+      status.textContent = tr('Video ready. Check your downloads.');
     } catch {
-      status.textContent = 'Recording interrupted. Keep the page visible and try again.';
+      status.textContent = tr('Recording interrupted. Keep the page visible and try again.');
     } finally {
       play.disabled = download.disabled = range.disabled = false;
       seek(1);
@@ -202,16 +204,16 @@ export function player(root: HTMLElement, clip: Replay, demo = false, sharedUrl 
 export function watch(clip: Replay, onClose: () => void) {
   const dialog = document.createElement('dialog');
   dialog.className = 'reel-dialog';
-  dialog.innerHTML = '<button class="reel-close">Close</button><section></section>';
+  dialog.innerHTML = `<button class="reel-close">${tr('Close')}</button><section></section>`;
   document.body.append(dialog);
   const close = dialog.querySelector('button')!;
-  close.onclick = () => dialog.close();
+  close.onclick = () => void dismissPopup(dialog);
   const stop = player(dialog.querySelector('section')!, clip);
   dialog.onclose = () => {
     stop();
     dialog.remove();
     onClose();
   };
-  dialog.showModal();
+  showPopup(dialog);
   return dialog;
 }

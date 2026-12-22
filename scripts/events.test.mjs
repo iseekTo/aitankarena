@@ -62,3 +62,16 @@ test('pending events are bounded, sanitized twice and drained once', () => {
   api.enableEvents(() => { throw Error('blocked'); });
   assert.doesNotThrow(() => api.trackEvent('settings_open'));
 });
+
+test('One Shot reports a bounded attempt and outcome without names, dates or IDs', () => {
+  const { api, storage } = fixture();
+  storage.set(api.consentKey, 'yes');
+  const hits = [];
+  api.enableEvents((name, params) => hits.push([name, params]));
+  api.trackEvent('one_shot_complete', { outcome: 'win', attempt: 3, name: 'Player', day: '2026-01-01', id: 'secret' });
+  api.trackEvent('one_shot_share', { method: 'copy', attempt: 6 });
+  assert.deepEqual(JSON.parse(JSON.stringify(hits)), [
+    ['one_shot_complete', { outcome: 'win', attempt: 3 }],
+    ['one_shot_share', { method: 'copy' }],
+  ]);
+});

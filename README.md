@@ -61,3 +61,20 @@ Call `trackEvent` in `src/events.ts` for game actions. GA4 and PVUV receive thes
 | settings_open | Settings opened | — |
 
 Use game_start → round_end → series_complete for the play funnel. Review highlights_click → highlights_open → playback → replay_share separately. Shared views measure reach and cannot be attributed to individual shares. The six event dimensions are tank, difficulty, round_number, outcome, clip_type and method. Sum kills across rounds and wins across completed series.
+
+### One Shot
+
+Apply 0008_player_renames.sql before deploying player renames. The dev server applies migrations/0009_one_shot.sql automatically. On a Workers Builds release, the One Shot API also initializes the table and index if the table is missing.
+Open /one-shot on the website. Seven boards rotate Monday to Sunday at UTC midnight.
+Daily angles stay in this browser. The community chart counts distinct per-board browser keys from the first shot. Scores are self-reported. Daily ties share rank.
+Run `node --import tsx --test scripts/puzzles.test.mjs` to check the routes.
+
+Tutorial opens are tracked as arena_guide_open and one_shot_guide_open.
+Events include one_shot_open, one_shot_fire (attempt), one_shot_complete (attempt, outcome),
+one_shot_share (method). No angles or identifiers go to analytics.
+
+### Localized game pages
+
+The Vite plugin in scripts/i18n.mjs renders the two games at /es/, /pt-br/, /ko/ and /zh/ and the corresponding one-shot, replays, kill-cam and ai-tank-rankings paths, both in development and in the static build. English stays at the root. The language dictionaries in locales/{en,es,pt-br,ko,zh}.json share the same keys. Lesson fields use ~ between topic, heading and body. The common footer is inserted at the site-footer marker. The standalone public/404.html has a copy checked by the locale tests.
+
+One Shot offers one board per UTC day. All languages share gameplay records, dates and leaderboards.

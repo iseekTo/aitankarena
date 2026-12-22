@@ -5,6 +5,7 @@ import { MODELS } from './src/config.ts';
 import { tankIcon } from './src/icons.ts';
 import { devApi } from './scripts/dev-api.mjs';
 import { entries, pageMetadata } from './scripts/pages.mjs';
+import { internationalPages } from './scripts/i18n.mjs';
 import { sitemap } from './scripts/sitemap.mjs';
 import { structuredData } from './scripts/structured-data.mjs';
 
@@ -30,13 +31,13 @@ function tankPicker(): Plugin {
 
 // Relative base so the build works on aitankarena.com and inside portal iframes (CrazyGames etc.)
 export default defineConfig(({ mode }) => {
-  const input = entries(process.cwd()).filter(file => mode !== 'crazygames' || !['my-stats.html', 'replays.html', 'kill-cam.html', 'ai-tank-rankings.html'].includes(file));
+  const input = entries(process.cwd()).filter(file => mode !== 'crazygames' || !['one-shot.html', 'my-stats.html', 'replays.html', 'kill-cam.html', 'ai-tank-rankings.html'].includes(file));
   return {
     base: './',
     define: { __ARENA_VERSION__: JSON.stringify(pkg.version) },
     plugins: [
       tankPicker(),
-      mode !== 'crazygames' && [structuredData(), sitemap(mode), pageMetadata(mode === 'worker')],
+      mode !== 'crazygames' && [structuredData(), sitemap(mode), pageMetadata(mode === 'worker'), internationalPages()],
       mode === 'worker' ? cloudflare() : devApi(),
     ],
     environments: { client: { build: {

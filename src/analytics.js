@@ -1,3 +1,5 @@
+import { t as tr, phrase } from './i18n';
+import { dismissPopup } from './popup';
 import './analytics.css';
 import { consentKey, enableEvents, stopEvents, trackEvent } from './events';
 
@@ -9,7 +11,7 @@ if (location.origin === 'https://aitankarena.com' && window.top === window) {
   const sensitive = [initial, location.href, document.referrer].some(value => {
     if (!value) return false;
     const url = new URL(value);
-    return url.search || url.pathname === '/replays';
+    return url.search || url.pathname.endsWith('/replays');
   });
   const allowed = !sensitive && (!location.hash || !!document.getElementById(location.hash.slice(1)));
   if (allowed || document.getElementById('analytics-settings')) setupConsent(allowed);
@@ -47,13 +49,14 @@ async function setupConsent(allowed) {
   if (allowed && (choice === 'yes' || basic)) startAnalytics(basic);
   if (settings || (!choice && !basic)) {
     const panel = document.createElement('section');
-    panel.className = settings ? 'analytics-choice' : 'analytics-choice analytics-banner';
-    panel.setAttribute('aria-label', 'Optional analytics');
+    const inline = document.querySelector('#below .site-foot');
+    panel.className = settings || inline ? 'analytics-choice' : 'analytics-choice analytics-banner';
+    panel.setAttribute('aria-label', tr('Optional analytics'));
     panel.innerHTML = `
-      <p>Allow analytics cookies, gameplay events and session recordings? Decline turns off optional analytics.
-        <a href="/privacy#analytics-settings">Privacy details</a></p>
-      <div><button type="button" value="no">Decline</button>
-      <button type="button" value="yes">Allow</button></div>`;
+      <p>${phrase('consent','Allow analytics cookies, gameplay events and session recordings? Decline turns off optional analytics.')}
+        <a href="./privacy#analytics-settings">${tr('Privacy details')}</a></p>
+      <div><button type="button" value="no">${tr('Decline')}</button>
+      <button type="button" value="yes">${tr('Allow')}</button></div>`;
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
     panel.append(status);
@@ -73,14 +76,15 @@ async function setupConsent(allowed) {
         return;
       }
       if (settings) describe(value);
-      else panel.remove();
+      else void dismissPopup(panel);
       if (value === 'no') {
         disableAnalytics();
       } else if (allowed && !window.clarity) {
         startAnalytics(false, basic);
       }
     };
-    (settings || document.body).append(panel);
+    if (inline && !settings) inline.before(panel);
+    else (settings || document.body).append(panel);
   }
   // Apply withdrawal in open tabs and pages restored from the back/forward cache.
   const sync = () => {
@@ -155,7 +159,7 @@ function startAnalytics(basic, pvuvLoaded = false) {
   }, { once: true });
   document.addEventListener('click', e => {
     const link = e.target.closest?.('a[href]');
-    if (link?.href === location.origin + '/replays') trackEvent('highlights_click');
+    if (link?.href === new URL('./replays',location.href).href) trackEvent('highlights_click');
   }, true);
-  if (location.pathname === '/ai-tank-rankings') trackEvent('leaderboard_open');
+  if (location.pathname.endsWith('/ai-tank-rankings')) trackEvent('leaderboard_open');
 }

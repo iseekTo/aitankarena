@@ -41,6 +41,7 @@
         <h2>Leaderboard</h2>
         <p>The ranks list orders players by rounds won. This browser sends a generated player ID, your display name, lifetime wins, recent daily win counts and best win streak to our server. You can change your name once every 14 days. We keep the player ID and the next allowed change time separately from your scores so clearing records does not reset this limit. We store these counts to show wins for today, this week and all time. Days start at midnight UTC and weeks start on Monday. We do not ask for an email or a real name. A new browser starts from zero.</p>
 
+        <p>One Shot saves daily shot angles and streaks locally. Clear records removes that history. After you fire, we send a random browser key specific to that daily puzzle, the board code and the shot count for a solve. We store these separately from your arena profile to count participants and show aggregate results. No names or angles are sent. Clearing local records does not erase submitted results. This browser also remembers your theme choice and which game tutorials you have seen.</p>
         <h2>Community rankings</h2>
         <p>When community reporting is enabled, the website separately sends completed round results to our server. Each report includes a random ID for that ten-round series, round number, tank selection, winner, kills, survival times, difficulty, bullet speed and game version. We record the UTC date and publish daily totals and breakdowns. A summary may use AI to select highlights from aggregate figures. Reports contain no account or display name. Clearing local records does not remove submitted results.</p>
 
@@ -55,7 +56,7 @@
         <section id="analytics-settings">
           <h2>Optional analytics</h2>
           <p>In the US, Australia, New Zealand and Japan, we use PVUV in cookieless mode for basic traffic measurement unless you decline. In other regions, or if your region is unknown, we ask first. Our hosting provider determines the region from your connection. We honor Global Privacy Control and Do Not Track for optional analytics.</p>
-          <p>With your permission, we use <a href="https://www.pvuv.ai">PVUV</a> to count visits and <a href="https://privacy.microsoft.com/privacystatement">Microsoft Clarity</a> to understand clicks, scrolling and navigation through heatmaps and session recordings. With the same permission, Google Analytics 4 and PVUV measure actions such as tank selection, round results, opening Highlights and sharing replays. These services can receive page addresses, referring sites, IP addresses, device information and interaction data, and use cookies or similar identifiers.</p>
+          <p>With your permission, we use <a href="https://www.pvuv.ai">PVUV</a> to count visits and <a href="https://privacy.microsoft.com/privacystatement">Microsoft Clarity</a> to understand clicks, scrolling and navigation through heatmaps and session recordings. With the same permission, Google Analytics 4 and PVUV measure actions such as tank selection, round results, opening Highlights, sharing replays and playing One Shot. These services can receive page addresses, referring sites, IP addresses, device information and interaction data, and use cookies or similar identifiers.</p>
           <p>Replay and invitation pages do not load analytics scripts. If you already opted in, this tab may temporarily store up to 40 gameplay events and send them when you return to an eligible page. The event details exclude player names, replay IDs and invitation links. Closing the tab discards pending events.</p>
           <p>Declining does not affect gameplay. We remember your choice in this browser. Choose Decline here to stop future optional analytics and clear our Clarity and Google Analytics cookies. This does not erase previously sent data.</p>
         </section>
@@ -78,10 +79,7 @@
         <h2>Contact</h2>
         <p>Questions or requests: <a href="mailto:contact@aitankarena.com">contact@aitankarena.com</a></p>
       </main>
-      <footer class="site-foot">
-        <nav class="foot-links"><a href="./">Play</a><a href="./terms">Terms</a><a href="./privacy">Privacy</a><a href="./contact">Contact</a><a href="./changelog">Changelog</a></nav>
-        <p>© 2026 AI Tank Arena · aitankarena.com</p>
-      </footer>
+      <!-- site-footer -->
     </div>
   </body>
 </html>

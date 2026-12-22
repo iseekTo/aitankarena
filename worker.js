@@ -1,3 +1,4 @@
+import { onRequest as oneShot } from './functions/api/one-shot.js';
 import { analyticsPolicy, countPage } from './functions/traffic.js';
 import { onRequest as replays } from './functions/api/replays.js';
 import { onRequest as canonical } from './functions/_middleware.js';
@@ -10,6 +11,7 @@ import { onRequest as use } from './functions/api/revive/use.js';
 import { hashToken, reviveCopy, validToken } from './functions/api/revive/_shared.js';
 
 const routes = new Map([
+  ['/api/one-shot', oneShot],
   ['/api/replays', replays],
   ['/api/rankings', rankings],
   ['/api/leaderboard', leaderboard],
@@ -87,7 +89,7 @@ async function serveAsset(request, env, url) {
     headers.set('Cache-Control', 'public, max-age=31536000, immutable');
   } else if (headers.get('Content-Type')?.includes('text/html')) {
     headers.set('Referrer-Policy', 'origin');
-    if (url.searchParams.has('revive') || (url.pathname === '/replays' && url.searchParams.has('id'))) {
+    if (url.searchParams.has('revive') || (url.pathname.endsWith('/replays') && url.searchParams.has('id'))) {
       headers.set('X-Robots-Tag', 'noindex');
       headers.set('Cache-Control', 'no-store');
     }

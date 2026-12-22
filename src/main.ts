@@ -1,3 +1,7 @@
+import { t as tr, phrase, locale } from './i18n';
+import { dismissPopup } from './popup';
+import { bindArenaGuide } from './guide';
+import { clearOneShot } from './shot-records';
 import { trackEvent } from './events';
 import { Recorder, keep, keepVictory, death, type Replay } from './replay';
 import { watch } from './replay-ui';
@@ -47,10 +51,10 @@ function toast(msg: string, who?: string, accent?: string) {
     const [name, rest] = [msg.split(' got ')[0], msg.slice(msg.indexOf(' got ') + 5)];
     const [power, desc] = rest.split(' — ');
     el.innerHTML = '';
-    const b = document.createElement('b'); b.textContent = name; b.style.color = who;
-    const p = document.createElement('b'); p.textContent = power; p.style.color = accent;
-    const d = document.createElement('small'); d.textContent = desc;
-    el.append(b, ' got ', p, d);
+    const b = document.createElement('b'); b.textContent = tr(name); b.style.color = who;
+    const p = document.createElement('b'); p.textContent = tr(power); p.style.color = accent;
+    const d = document.createElement('small'); d.textContent = tr(desc);
+    el.append(b, locale==='en'?' got ':' · ', p, d);
     el.style.borderColor = accent;
   } else {
     el.textContent = msg;
@@ -162,12 +166,12 @@ function saveClip(c: Replay) {
   latest = c;
   if (c.v === 2) {
     best = c;
-    void keepVictory(c).catch(() => toast('Could not save this round. Watch it before the next round.'));
+    void keepVictory(c).catch(() => toast(tr('Could not save this round. Watch it before the next round.')));
     return;
   }
-  if (!keep(c)) toast('Storage full. Watch this replay before the next round.');
+  if (!keep(c)) toast(tr('Storage full. Watch this replay before the next round.'));
   if (!death(c) && (!best || c.multi || (best.v === 1 && !best.multi && c.via))) best = c;
-  $('clipNow').textContent = '▶ ' + (death(c) ? 'Kill cam' : 'Replay');
+  $('clipNow').textContent = '▶ ' + (death(c) ? tr('Kill cam') : tr('Replay'));
 }
 $('clipNow').onclick = () => { if (latest) viewClip(latest); };
 $('resultClip').onclick = () => {
@@ -260,7 +264,7 @@ function startRound() {
     if (stats.you.rounds === 0 && !fireHintShown) {
       fireHintShown = true;
       const [primary, secondary] = settings.fireKeys.map(keyLabel);
-      toast(matchMedia('(pointer: coarse)').matches ? 'Tap FIRE to shoot' : `Press ${primary} or ${secondary} to fire`);
+      toast(matchMedia('(pointer: coarse)').matches ? tr('Tap FIRE to shoot') : phrase('fireHint',`Press ${primary} or ${secondary} to fire`,primary,secondary));
       try { localStorage.setItem('ata.fire-hint.v1', '1'); } catch { /* Session only. */ }
     }
     trackEvent('game_start', { tank: series.player, difficulty: game.opts.difficulty });
@@ -346,10 +350,10 @@ function showResult() {
   $('ovResult').classList.toggle('first-win', first);
   $('btnNext').classList.toggle('btn-secondary', first);
   if (!first) renderRoundBanner(p, w, series.round);
-  $('btnNext').innerHTML = series.round >= ROUNDS_PER_SERIES ? 'Series Results <kbd>Enter</kbd>' : 'Next Round <kbd>Enter</kbd>';
+  $('btnNext').innerHTML = series.round >= ROUNDS_PER_SERIES ? tr('Series Results')+' <kbd>Enter</kbd>' : tr('Next Round')+' <kbd>Enter</kbd>';
   const clip = p?.alive ? best : latest;
   $('resultClip').classList.toggle('hidden', !clip);
-  if (clip) $('resultClip').textContent = clip.v === 2 ? '▶ Full round' : death(clip) ? '▶ Kill cam' : '▶ Best kill';
+  if (clip) $('resultClip').textContent = clip.v === 2 ? tr('▶ Full round') : death(clip) ? tr('▶ Kill cam') : tr('▶ Best kill');
   $('ovResult').classList.remove('hidden');
   resultVisible = true;
 }
@@ -359,13 +363,13 @@ function renderRoundBanner(p: Game['player'], w: Game['player'] | null, round: n
   banner.style.setProperty('--c', w ? w.model.color : '#5d6a8c');
   const kicker = $('resultKicker');
   kicker.className = 'result-kicker';
-  if (p && w === p) { kicker.textContent = 'Victory!'; kicker.classList.add('victory'); }
-  else if (p && w) { kicker.textContent = 'Defeated'; kicker.classList.add('defeat'); }
-  else kicker.textContent = `Round ${round} of ${ROUNDS_PER_SERIES}`;
-  $('resultTitle').textContent = w ? `${w.model.name} wins` : 'Draw';
+  if (p && w === p) { kicker.textContent = tr('Victory!'); kicker.classList.add('victory'); }
+  else if (p && w) { kicker.textContent = tr('Defeated'); kicker.classList.add('defeat'); }
+  else kicker.textContent = `${tr('ROUND')} ${round} / ${ROUNDS_PER_SERIES}`;
+  $('resultTitle').textContent = w ? phrase('winner',`${w.model.name} wins`,w.model.name) : tr('Draw');
   $('resultSub').textContent = w
-    ? `${w.kills} kill${w.kills === 1 ? '' : 's'} · ${fmtTime(game.elapsed)}`
-    : game.timeLeft <= 0 ? "Time's up — more than one tank survived" : 'No tank survived';
+    ? `${phrase('eliminations',`${w.kills} kill${w.kills === 1 ? '' : 's'}`,w.kills)} · ${fmtTime(game.elapsed)}`
+    : game.timeLeft <= 0 ? tr("Time's up — more than one tank survived") : tr('No tank survived');
   const badge = $('winBadge');
   badge.classList.toggle('hidden', !w);
   if (w) {
@@ -374,7 +378,7 @@ function renderRoundBanner(p: Game['player'], w: Game['player'] | null, round: n
     const img = new Image();
     img.alt = w.model.name;
     img.onload = () => { badge.textContent = ''; badge.append(img); };
-    img.src = `./avatars/${w.model.id}.png`;
+    img.src = `/avatars/${w.model.id}.png`;
   }
 }
 
@@ -405,7 +409,7 @@ function showSeriesResults() {
 
   const body = document.createElement('div');
   body.className = 'modal-b-inner';
-  const hero = youChamp ? 'Champion!' : champs.length === 1 ? `${champs[0].name} takes the series` : champs.length ? 'Shared crown' : 'No winner';
+  const hero = youChamp ? tr('Champion!') : champs.length === 1 ? phrase('champ',`${champs[0].name} takes the series`,champs[0].name) : champs.length ? tr('Shared crown') : tr('No winner');
   let rank = 0, prev = -1;
   const rows = ranked.map((m, i) => {
     if (s.wins[m.id] !== prev) { rank = i + 1; prev = s.wins[m.id]; }
@@ -413,19 +417,19 @@ function showSeriesResults() {
     return `<div class="pod-row ${first ? 'first' : ''} ${m.id === s.player ? 'you' : ''}">
       <span class="pod-rank">${first ? ICONS.crown : `#${rank}`}</span>${tankIcon(m, 26)}
       <span class="pod-name" style="color:${m.light}">${m.name}</span>
-      <span class="pod-wins">${s.wins[m.id]}<small>WINS</small></span></div>`;
+      <span class="pod-wins">${s.wins[m.id]}<small>${tr('Wins')}</small></span></div>`;
   }).join('');
   body.innerHTML = `
     <div class="series-hero ${youChamp ? 'win' : ''}">${hero}</div>
     <div class="podium">${rows}</div>
-    <div class="series-you">You won <b>${s.youWins}</b> of ${ROUNDS_PER_SERIES} rounds · <b>${s.youKills}</b> kills · ${s.draws} draws</div>`;
+    <div class="series-you">${phrase('seriesSummary',`You won <b>${s.youWins}</b> of ${ROUNDS_PER_SERIES} rounds · <b>${s.youKills}</b> kills · ${s.draws} draws`,s.youWins,ROUNDS_PER_SERIES,s.youKills,s.draws)}</div>`;
   openModal({
-    title: 'Series Complete',
+    title: tr('Series Complete'),
     body,
     dismissable: false,
     actions: [
-      { label: 'Play Again <kbd>Enter</kbd>', primary: true, onClick: (close) => { close(); series = newSeries(s.player); newRound(); } },
-      { label: 'Change Tank', cls: 'btn-secondary', onClick: (close) => { close(); openSelect(); } },
+      { label: tr('Play Again')+' <kbd>Enter</kbd>', primary: true, onClick: (close) => { close(); series = newSeries(s.player); newRound(); } },
+      { label: tr('Change Tank'), cls: 'btn-secondary', onClick: (close) => { close(); openSelect(); } },
     ],
   });
 }
@@ -512,7 +516,7 @@ function openModal(o: ModalOpts): () => void {
   const close = () => {
     if (closed) return;
     closed = true;
-    back.remove();
+    void dismissPopup(back);
     const i = modalStack.indexOf(entry);
     if (i >= 0) modalStack.splice(i, 1);
     rebind = null;
@@ -524,7 +528,7 @@ function openModal(o: ModalOpts): () => void {
     const x = document.createElement('button');
     x.className = 'modal-x';
     x.innerHTML = ICONS.close;
-    x.setAttribute('aria-label', 'Close');
+    x.setAttribute('aria-label', tr('Close'));
     x.onclick = () => { sfx.click(); close(); };
     head.append(x);
     back.addEventListener('pointerdown', (e) => { if (e.target === back) close(); });
@@ -557,6 +561,7 @@ function startRevivePolling() {
 async function pollRevives() {
   revivePollTimer = -1;
   if (IS_PORTAL || screen !== 'play' || !series) return;
+  const activeGame = game;
   if (revivePollBusy) {
     revivePollTimer = window.setTimeout(() => void pollRevives(), 10000);
     return;
@@ -564,13 +569,14 @@ async function pollRevives() {
   revivePollBusy = true;
   try {
     const status = await getReviveStatus(reviveClientId);
+    if (game !== activeGame) return;
     if (status) {
       pendingRevives = status.pending;
       const p = game.player;
       if (pendingRevives > lastRevivePending && p?.alive) {
         toast(pendingRevives === 1
-          ? 'A friend answered — a revive is ready for your next knock-out!'
-          : `${pendingRevives} revives ready — your friends have your back!`);
+          ? tr('A friend answered — a revive is ready for your next knock-out!')
+          : phrase('revives',`${pendingRevives} revives ready — your friends have your back!`,pendingRevives));
       }
       lastRevivePending = pendingRevives;
       // A friend's click revives you while the round is still live. Once the
@@ -587,12 +593,12 @@ async function pollRevives() {
             pendingRevives = spent.pending;
             lastRevivePending = spent.pending;
           }
-          revived = !!spent?.used && game.revivePlayer(p.id);
+          revived = game === activeGame && !!spent?.used && game.revivePlayer(p.id);
         } finally {
-          paused = wasPaused;
+          if (game === activeGame) paused = wasPaused;
         }
         if (revived) {
-          watching?.close();
+          if (watching) void dismissPopup(watching);
           latest = undefined;
           resultVisible = false;
           resultTimer = -1;
@@ -600,7 +606,7 @@ async function pollRevives() {
           skipping = false;
           setSpeedButtons(1);
           syncTouch();
-          toast('A friend got you back in! 🔥');
+          toast(tr('A friend got you back in! 🔥'));
         }
       }
     }
@@ -614,13 +620,14 @@ function modelName(id: ModelId): string {
   return MODELS.find((m) => m.id === id)?.name ?? 'An AI tank';
 }
 
-function openReviveLanding(title: string, desc: string, cta: string) {
-  const body = document.createElement('div');
-  body.className = 'defeat-prompt';
-  const p = document.createElement('p');
-  p.textContent = desc;
-  body.append(p);
-  openModal({ title, body, actions: [{ label: cta, primary: true, onClick: (close) => close() }] });
+function landingNotice(title: string, description = '') {
+  const notice = document.createElement('div');
+  notice.className = 'landing-notice';
+  notice.setAttribute('role','status');
+  const heading = document.createElement('strong');
+  heading.textContent = title;
+  notice.append(heading, description);
+  document.querySelector('.select-head')?.after(notice);
 }
 
 /** What the friend who opened a revive link sees once the claim is resolved. */
@@ -629,34 +636,31 @@ function showReviveLanding(result: ReviveClaimResult) {
   const player = result.meta ? modelName(result.meta.player) : 'tank';
   switch (result.status) {
     case 'claimed':
-      openReviveLanding(
-        'Revive delivered!',
-        `You just revived your friend's ${player} after ${killer} knocked it out. Now try the same maze — only 1 of 5 tanks gets out alive. Can you do better?`,
-        'Play the maze',
+      landingNotice(
+        tr('Revive delivered!'),
+        phrase('reviveSent',`You just revived your friend's ${player} after ${killer} knocked it out. Now try the same maze — only 1 of 5 tanks gets out alive. Can you do better?`,player),
       );
       break;
     case 'already':
-      openReviveLanding(
-        'This revive link was already used',
-        'The maze is still open. Only 1 of 5 tanks gets out alive — think you can do better?',
-        'Play the maze',
+      landingNotice(
+        tr('This revive link was already used'),
+        tr('The maze is still open. Only 1 of 5 tanks gets out alive — think you can do better?'),
       );
       break;
     case 'self':
-      openReviveLanding(
-        'That\'s your own revive link',
-        'Send it to a friend — their click brings you back into the arena.',
-        'Got it',
+      landingNotice(
+        tr('That\'s your own revive link'),
+        tr('Send it to a friend — their click brings you back into the arena.'),
       );
       break;
     case 'invalid':
-      toast('This revive link is invalid or has expired.');
+      landingNotice(tr('This revive link is invalid or has expired.'));
       break;
     case 'rate_limited':
-      toast('Too many revive links opened — try again in a minute.');
+      landingNotice(tr('Too many revive links opened — try again in a minute.'));
       break;
     case 'offline':
-      toast('Couldn\'t reach the revive service. Reload to try again.');
+      landingNotice(tr('Couldn\'t reach the revive service. Reload to try again.'));
       break;
   }
 }
@@ -709,13 +713,13 @@ function openSettings() {
   const keyBtns: HTMLButtonElement[] = [];
   const refreshKeys = () => keyBtns.forEach((b, i) => {
     b.classList.remove('listening');
-    b.innerHTML = `${keyLabel(settings.fireKeys[i])}<small>${i === 0 ? 'PRIMARY' : 'SECONDARY'}</small>`;
+    b.innerHTML = `${keyLabel(settings.fireKeys[i])}<small>${i === 0 ? tr('PRIMARY') : tr('SECONDARY')}</small>`;
   });
   for (let i = 0; i < 2; i++) {
     keyBtns.push(button('', 'key-btn', (b) => {
       refreshKeys();
       b.classList.add('listening');
-      b.innerHTML = `…<small>PRESS KEY</small>`;
+      b.innerHTML = `…<small>${tr('PRESS KEY')}</small>`;
       rebind = { index: i, btn: b };
     }));
   }
@@ -724,16 +728,16 @@ function openSettings() {
 
   let confirmClear = false;
   body.append(
-    row('Bullet speed', 'Applies from the next round',
-      seg<BulletSpeedKey>([['slow', 'Slow', '185'], ['fast', 'Fast', '275'], ['ultra', 'Ultra', '390']], settings.bulletSpeed, (v) => { settings.bulletSpeed = v; saveSettings(settings); renderSelectInfo(); })),
-    row('Bot difficulty', 'Applies from the next round',
-      seg<Difficulty>([['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], settings.difficulty, (v) => { settings.difficulty = v; saveSettings(settings); updateTopbar(); renderSelectInfo(); })),
-    row('Movement', 'Direct: drive where you press · Classic: W/S drive, A/D rotate',
-      seg<MoveMode>([['direct', 'Direct'], ['classic', 'Classic']], settings.moveMode, (v) => setMoveMode(v))),
+    row(tr('Bullet speed'), tr('Applies from the next round'),
+      seg<BulletSpeedKey>([['slow', tr('Slow'), '185'], ['fast', tr('Fast'), '275'], ['ultra', tr('Ultra'), '390']], settings.bulletSpeed, (v) => { settings.bulletSpeed = v; saveSettings(settings); renderSelectInfo(); })),
+    row(tr('Bot difficulty'), tr('Applies from the next round'),
+      seg<Difficulty>([['easy', tr('Easy')], ['normal', tr('Normal')], ['hard', tr('Hard')]], settings.difficulty, (v) => { settings.difficulty = v; saveSettings(settings); updateTopbar(); renderSelectInfo(); })),
+    row(tr('Movement'), tr('Direct: drive where you press · Classic: W/S drive, A/D rotate'),
+      seg<MoveMode>([['direct', tr('Direct')], ['classic', tr('Classic')]], settings.moveMode, (v) => setMoveMode(v))),
     hr(),
-    row('Fire keys', 'Click a key, then press the new key',
+    row(tr('Fire keys'), tr('Click a key, then press the new key'),
       keyBtns[0], keyBtns[1],
-      button('Reset', 'btn btn-ghost btn-sm', () => { settings.fireKeys = [...DEFAULT_FIRE_KEYS]; input.fireKeys = settings.fireKeys; saveSettings(settings); refreshKeys(); updatePadHint(); })),
+      button(tr('Reset'), 'btn btn-ghost btn-sm', () => { settings.fireKeys = [...DEFAULT_FIRE_KEYS]; input.fireKeys = settings.fireKeys; saveSettings(settings); refreshKeys(); updatePadHint(); })),
     hr(),
     (() => {
       const slider = (value: number, onInput: (v: number) => void) => {
@@ -748,35 +752,36 @@ function openSettings() {
       const frag = document.createElement('div');
       frag.style.display = 'contents';
       frag.append(
-        row('Sound', 'Master switch for all audio',
-          seg<'on' | 'off'>([['on', 'On'], ['off', 'Off']], settings.muted ? 'off' : 'on', (v) => setMuted(v === 'off'))),
-        row('Music', 'Menu theme & battle theme',
-          seg<'on' | 'off'>([['on', 'On'], ['off', 'Off']], settings.musicOn ? 'on' : 'off', (v) => { settings.musicOn = v === 'on'; sfx.unlock(); sfx.setMusicOn(settings.musicOn); saveSettings(settings); }), musicVol),
-        row('Effects', 'Shots, explosions, victory jingles', sfxVol),
+        row(tr('Sound'), tr('Master switch for all audio'),
+          seg<'on' | 'off'>([['on', tr('On')], ['off', tr('Off')]], settings.muted ? 'off' : 'on', (v) => setMuted(v === 'off'))),
+        row(tr('Music'), tr('Menu theme & battle theme'),
+          seg<'on' | 'off'>([['on', tr('On')], ['off', tr('Off')]], settings.musicOn ? 'on' : 'off', (v) => { settings.musicOn = v === 'on'; sfx.unlock(); sfx.setMusicOn(settings.musicOn); saveSettings(settings); }), musicVol),
+        row(tr('Effects'), tr('Shots, explosions, victory jingles'), sfxVol),
       );
       return frag;
     })(),
     hr(),
-    row('Data', 'Saved in this browser',
-      button('Reset series', 'btn btn-secondary btn-sm', () => {
-        if (!series) { toast('Start a series first'); return; }
+    row(tr('Data'), tr('Saved in this browser'),
+      button(tr('Reset series'), 'btn btn-secondary btn-sm', () => {
+        if (!series) { toast(tr('Start a series first')); return; }
         series.wins = zeroWins(); series.round = 1; series.draws = 0; series.youWins = 0; series.youKills = 0;
-        toast('Series score reset');
+        toast(tr('Series score reset'));
         closeSettings();
         newRound();
       }),
-      button('Clear records', 'btn btn-danger btn-sm', (b) => {
-        if (!confirmClear) { confirmClear = true; b.textContent = 'Confirm?'; return; }
+      button(tr('Clear records'), 'btn btn-danger btn-sm', (b) => {
+        if (!confirmClear) { confirmClear = true; b.textContent = tr('Confirm?'); return; }
         stats = defaultStats();
         updateWinRecord();
         if (!demoTank) saveStats(stats);
         renderCards();
         ranks.clear();
-        toast('All records cleared');
-        b.textContent = 'Cleared';
+        if (!IS_PORTAL) clearOneShot();
+        toast(tr('All records cleared'));
+        b.textContent = tr('Cleared');
       })),
   );
-  const closeSettings = openModal({ title: 'Settings', body, wide: true });
+  const closeSettings = openModal({ title: tr('Settings'), body, wide: true });
 }
 const rebindRefresh: { fn: () => void } = { fn: () => {} };
 
@@ -788,22 +793,22 @@ function openRecords() {
   const max = Math.max(1, ...MODELS.map((m) => stats.modelWins[m.id]));
   const rate = y.rounds ? Math.round((y.wins / y.rounds) * 100) : 0;
   body.innerHTML = `
-    <div class="sec-title">Your record</div>
+    <div class="sec-title">${tr('Your record')}</div>
     <div class="rec-grid">
-      <div class="rec"><b>${y.rounds}</b><span>Rounds</span></div>
-      <div class="rec"><b>${y.wins}</b><span>Wins</span></div>
-      <div class="rec"><b>${rate}%</b><span>Win rate</span></div>
-      <div class="rec"><b>${y.kills}</b><span>Kills</span></div>
-      <div class="rec"><b>${y.bestStreak}</b><span>Best streak</span></div>
-      <div class="rec"><b>${stats.seriesWon}/${stats.series}</b><span>Series won</span></div>
+      <div class="rec"><b>${y.rounds}</b><span>${tr('Rounds')}</span></div>
+      <div class="rec"><b>${y.wins}</b><span>${tr('Wins')}</span></div>
+      <div class="rec"><b>${rate}%</b><span>${tr('Win rate')}</span></div>
+      <div class="rec"><b>${y.kills}</b><span>${tr('Kills')}</span></div>
+      <div class="rec"><b>${y.bestStreak}</b><span>${tr('Best streak')}</span></div>
+      <div class="rec"><b>${stats.seriesWon}/${stats.series}</b><span>${tr('Series won')}</span></div>
     </div>
-    <div class="sec-title">All-time wins by tank</div>
+    <div class="sec-title">${tr('All-time wins by tank')}</div>
     <div class="bars">${MODELS.map((m) => `
       <div class="bar-row">${tankIcon(m, 24)}<span class="bn" style="color:${m.light}">${m.name}</span>
         <div class="bar-track"><div class="bar-fill" style="width:${(stats.modelWins[m.id] / max) * 100}%;background:${m.color}"></div></div>
         <span class="bv">${stats.modelWins[m.id]}</span></div>`).join('')}
     </div>
-    <div class="series-you">${stats.rounds} rounds played · ${stats.draws} draws · saved in this browser</div>`;
+    <div class="series-you">${phrase('recordSummary',`${stats.rounds} rounds played · ${stats.draws} draws · saved in this browser`,stats.rounds,stats.draws)}</div>`;
   if (stats.firstWin && !IS_PORTAL) {
     const button = $('winRecord').cloneNode(true) as HTMLElement;
     button.removeAttribute('id');
@@ -811,11 +816,11 @@ function openRecords() {
     body.append(button);
   }
   if (!IS_PORTAL) {
-    body.prepend(button('View ranks', 'btn btn-sm btn-secondary', () => {
+    body.prepend(button(tr('View ranks'), 'btn btn-sm btn-secondary', () => {
       window.open('./ai-tank-rankings', '_blank', 'noopener');
     }));
   }
-  openModal({ title: 'Records', body });
+  openModal({ title: tr('Records'), body });
 }
 
 // ───────────────────────── top bar / settings actions ─────────────────────────
@@ -835,19 +840,19 @@ function setMuted(m: boolean) {
 
 function updateTopbar() {
   const inPlay = screen === 'play';
-  $('btnMove').innerHTML = `Move: <b>${settings.moveMode === 'direct' ? 'Direct' : 'Classic'}</b>`;
+  $('btnMove').innerHTML = `${tr('Move:')} <b>${settings.moveMode === 'direct' ? tr('Direct') : tr('Classic')}</b>`;
   $('btnSound').innerHTML = settings.muted ? ICONS.soundOff : ICONS.soundOn;
   $('btnPause').innerHTML = paused ? ICONS.play : ICONS.pause;
   $('btnPause').classList.toggle('hidden', !inPlay);
   $('btnRecords').innerHTML = ICONS.trophy;
   $('btnShare').innerHTML = ICONS.share;
   $('btnSettings').innerHTML = ICONS.gear;
-  setText($('roundLabel'), inPlay && series ? `ROUND ${series.round} / ${ROUNDS_PER_SERIES}` : 'TANK SELECT');
+  setText($('roundLabel'), inPlay && series ? `${tr('ROUND')} ${series.round} / ${ROUNDS_PER_SERIES}` : tr('TANK SELECT'));
 }
 
 function updatePadHint() {
   const [a, b] = settings.fireKeys.map(keyLabel);
-  $('padHint').innerHTML = `${a} / ${b} to fire<br>${settings.moveMode === 'direct' ? 'Direct' : 'Classic'} move`;
+  $('padHint').innerHTML = `${a} / ${b} · ${tr('FIRE')}<br>${settings.moveMode === 'direct' ? tr('Direct') : tr('Classic')}`;
 }
 
 // ───────────────────────── select screen ─────────────────────────
@@ -867,13 +872,13 @@ function selectCard(i: number) {
 }
 
 function renderSelectInfo() {
-  $('selectDiff').innerHTML = `Bots <b>${settings.difficulty}</b> · Bullets <b>${settings.bulletSpeed}</b> · ${ROUNDS_PER_SERIES}-round series`;
+  $('selectDiff').innerHTML = `${tr('Bots')} <b>${tr(settings.difficulty)}</b> ${tr('· Bullets')} <b>${tr(settings.bulletSpeed)}</b> ${tr('· 10-round series')}`;
 }
 
 // ───────────────────────── HUD ─────────────────────────
 function renderScorebar() {
   $('scorebar').innerHTML = MODELS.map((m) => `
-    <div class="sb-slot" data-id="${m.id}" style="--c:${m.color}" title="Series wins">${tankIcon(m, 22)}<span class="sb-name" style="color:${m.light}">${m.name}</span><span class="sb-num">0</span></div>`).join('');
+    <div class="sb-slot" data-id="${m.id}" style="--c:${m.color}" title="${tr('Series wins')}">${tankIcon(m, 22)}<span class="sb-name" style="--name-color:${m.light}">${m.name}</span><span class="sb-num">0</span></div>`).join('');
 }
 
 function hud() {
@@ -918,10 +923,10 @@ function hud() {
   const armed = guardSkip && showBar && performance.now() < skipArmedAt;
   skipBtn.classList.toggle('arming', armed);
   if (showBar) {
-    let html = 'Watching 4 AIs';
+    let html = tr('Watching 4 AIs');
     if (p) {
       const k = game.tanks[p.killedBy];
-      html = k ? `Destroyed by <b style="color:${k.model.light}">${k.model.name}</b>` : 'You were destroyed';
+      html = k ? `${tr('Destroyed by')} <b style="color:${k.model.light}">${k.model.name}</b>` : tr('You were destroyed');
     }
     const st = $('spectateText');
     if (st.innerHTML !== html) st.innerHTML = html;
@@ -1034,7 +1039,7 @@ $('btnSkip').onclick = () => {
   skipping = true;
 };
 document.querySelectorAll<HTMLElement>('#speedBtns button').forEach((b) => (b.onclick = () => { sfx.click(); setSpeedButtons(Number(b.dataset.speed)); }));
-$('btnMove').onclick = () => { sfx.click(); setMoveMode(settings.moveMode === 'direct' ? 'classic' : 'direct'); toast(settings.moveMode === 'direct' ? 'Direct move: tank drives the way you press' : 'Classic move: W/S drive · A/D rotate'); };
+$('btnMove').onclick = () => { sfx.click(); setMoveMode(settings.moveMode === 'direct' ? 'classic' : 'direct'); toast(settings.moveMode === 'direct' ? tr('Direct move: tank drives the way you press') : tr('Classic move: W/S drive · A/D rotate')); };
 $('btnSound').onclick = () => { sfx.unlock(); setMuted(!settings.muted); sfx.click(); };
 $('btnPause').onclick = () => togglePause();
 $('btnSettings').onclick = () => openSettings();
@@ -1042,7 +1047,7 @@ $('btnRecords').onclick = () => openRecords();
 $('btnShare').onclick = () => openShare();
 $('btnHome').onclick = () => { if (screen === 'play') { sfx.click(); openSelect(); } };
 $('btnDeploy').onclick = () => deploy(MODELS[selIndex].id);
-if (IS_PORTAL) $('btnSelRecords').textContent = 'Records';
+if (IS_PORTAL) $('btnSelRecords').textContent = tr('Records');
 $('btnSelRecords').onclick = () => {
   if (IS_PORTAL) return openRecords();
   trackEvent('my_stats_click');
@@ -1060,18 +1065,18 @@ $('cards').addEventListener('dblclick', (e) => {
 // keep keyboard focus off buttons so Enter/Space stay game keys
 document.addEventListener('click', (e) => {
   const b = (e.target as HTMLElement).closest('button');
-  if (b && !b.closest('#below')) b.blur();
+  if (b && !b.closest('#below,dialog')) b.blur();
 });
 window.addEventListener('pointerdown', () => sfx.unlock(), { once: true });
 
 window.addEventListener('keydown', (e) => {
-  if (watching || (e.code === 'Enter' && (e.target as HTMLElement).closest?.('#clipNow,#resultClip,.arena-menu a,#btnSelRecords'))) return;
+  if ((e.target as HTMLElement).closest?.('.languages') || watching || (e.code === 'Enter' && (e.target as HTMLElement).closest?.('#clipNow,#resultClip,.arena-menu a,#btnSelRecords,#howPlay'))) return;
   sfx.unlock();
   if (rebind) {
     e.preventDefault();
     const { index } = rebind;
     if (e.code === 'Escape') { rebind = null; rebindRefresh.fn(); return; }
-    if (MOVE_CODES.has(e.code) || ['Enter', 'Space', 'Escape', 'Tab'].includes(e.code)) { toast('That key is reserved for movement/menus'); return; }
+    if (MOVE_CODES.has(e.code) || ['Enter', 'Space', 'Escape', 'Tab'].includes(e.code)) { toast(tr('That key is reserved for movement/menus')); return; }
     const other = settings.fireKeys[1 - index];
     if (other === e.code) settings.fireKeys[1 - index] = settings.fireKeys[index];
     settings.fireKeys[index] = e.code;
@@ -1175,8 +1180,8 @@ function updateWinRecord() {
   record.classList.toggle('hidden', IS_PORTAL || !win);
   winImage = undefined;
   if (!win || IS_PORTAL) return;
-  record.innerHTML = ICONS.trophy + '<span>First win<small></small></span>' + ICONS.share;
-  record.querySelector('small')!.textContent = MODELS.find(m => m.id === win.tank)!.name + ' · Round ' + win.round;
+  record.innerHTML = ICONS.trophy + `<span>${tr('First win')}<small></small></span>` + ICONS.share;
+  record.querySelector('small')!.textContent = MODELS.find(m => m.id === win.tank)!.name + ' · '+tr('ROUND')+' ' + win.round;
   winImage = drawWin(winCanvas, win);
 }
 
@@ -1184,7 +1189,7 @@ async function openWinShare() {
   const win = stats.firstWin;
   if (!win || !winImage) return;
   const dialog = shareWin(winCanvas, win, await winImage);
-  openModal({ title: 'Share my win', wide: true, ...dialog });
+  openModal({ title: tr('Share my win'), wide: true, ...dialog });
 }
 $('shareWin').insertAdjacentHTML('afterbegin', ICONS.share);
 $('shareWin').onclick = $('winRecord').onclick = openWinShare;
@@ -1214,21 +1219,21 @@ function openShare() {
   input.className = 'g-input';
   input.readOnly = true;
   input.value = link;
-  const copy = button('Copy link', 'btn btn-sm', async () => {
-    try { await navigator.clipboard.writeText(`${text} ${link}`); toast('Link copied — paste it anywhere'); }
-    catch { input.select(); document.execCommand('copy'); toast('Link copied'); }
+  const copy = button(tr('Copy link'), 'btn btn-sm', async () => {
+    try { await navigator.clipboard.writeText(`${text} ${link}`); toast(tr('Link copied — paste it anywhere')); }
+    catch { input.select(); document.execCommand('copy'); toast(tr('Link copied')); }
   });
   linkRow.append(input, copy);
   const hint = document.createElement('p');
   hint.className = 'share-hint';
   hint.textContent = s
-    ? 'Challenge friends with the same 10 maze seeds. Match screen orientation for the same layouts.'
-    : 'Start a series to share your maze seeds.';
+    ? tr('Challenge friends with the same 10 maze seeds. Match screen orientation for the same layouts.')
+    : tr('Start a series to share your maze seeds.');
   const socials = socialLinks(text, link);
   body.append(canvas, msg, linkRow, hint, socials);
 
   const actions = [
-    { label: 'Download image', cls: 'btn-secondary', onClick: async () => {
+    { label: tr('Download image'), cls: 'btn-secondary', onClick: async () => {
       const blob = await cardBlob(canvas);
       if (!blob) return;
       const a = document.createElement('a');
@@ -1239,7 +1244,7 @@ function openShare() {
     } },
   ];
   if (typeof navigator.share === 'function') {
-    actions.unshift({ label: 'Share…', cls: '', onClick: async () => {
+    actions.unshift({ label: tr('Share…'), cls: '', onClick: async () => {
       const blob = await cardBlob(canvas);
       const file = blob ? new File([blob], 'ai-tank-arena.png', { type: 'image/png' }) : null;
       try {
@@ -1248,12 +1253,13 @@ function openShare() {
       } catch { /* user cancelled */ }
     } });
   }
-  openModal({ title: 'Share', body, wide: true, actions });
+  openModal({ title: tr('Share'), body, wide: true, actions });
 }
 
 // ───────────────────────── boot ─────────────────────────
 initSmoothAnchors();
 const ranks = mountLeaderboard({
+  showRenameHint: false,
   preview: !!demoTank,
   list: $('rankList'),
   status: $('rankStatus'),
@@ -1266,7 +1272,7 @@ const ranks = mountLeaderboard({
 });
 renderScorebar();
 updatePadHint();
-if (IS_PORTAL) { $('myClips').remove(); $('commentsPanel').remove(); $('footLinks').remove(); $('btnShare').remove(); }
+if (IS_PORTAL) { $('myClips').remove(); $('commentsPanel').remove(); $('btnShare').remove(); }
 if (IS_PORTAL) document.querySelectorAll('.website-only').forEach(section => section.remove());
 else mountComments($('commentsPanel'), new LocalCommentStore());
 openSelect();
@@ -1285,7 +1291,7 @@ if (import.meta.env.DEV && demoTank) {
   stats.firstWin = { round: 30, tank: demoTank.id };
   updateTopbar();
   showResult();
-  $('btnNext').textContent = 'Play now';
+  $('btnNext').textContent = tr('Play now');
 }
 updateWinRecord();
 const incomingReviveToken = readReviveToken();
@@ -1303,6 +1309,14 @@ if (incomingReviveToken) {
 }
 // Dev-only handle for local testing; stripped from production builds.
 if (import.meta.env.DEV) (window as unknown as { __arena: unknown }).__arena = { game: () => game, input };
-if (challengeSeed !== null) toast('Challenge accepted! Your next series uses your friend\'s maze seeds.');
+bindArenaGuide();
+if (!IS_PORTAL) {
+  const legacyPuzzle = () => {
+    if (location.hash === '#one-shot' && screen === 'select') location.replace('./one-shot');
+  };
+  window.addEventListener('hashchange', legacyPuzzle);
+  legacyPuzzle();
+}
+if (challengeSeed !== null) landingNotice(tr('Challenge accepted! Your next series uses your friend\'s maze seeds.'));
 layout();
 requestAnimationFrame(frame);

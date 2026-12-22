@@ -1,3 +1,4 @@
+import { t as tr, phrase, locale } from './i18n';
 import { ICONS } from './icons';
 import artUrl from './first-win.jpg';
 import { cardBlob, SITE_URL, socialLinks } from './share';
@@ -27,8 +28,8 @@ function paintArmor(c: CanvasRenderingContext2D, model: ModelDef) {
 
 function winText(round: number, name: string) {
   return `🏆 AI Tank Arena · ${name}\n` + (round === 1
-    ? 'First round, first win! Can you match that? 🏆'
-    : `It took me ${round} rounds to finally win ONE game. 😭\nThese damn AI tanks are way too smart.\nCan you win in fewer rounds? 👀`);
+    ? tr('First round, first win! Can you match that? 🏆')
+    : locale!=='en' ? tr('firstRounds',round)+' '+tr('firstBeat',round) : `It took me ${round} rounds to finally win ONE game. 😭\nThese damn AI tanks are way too smart.\nCan you win in fewer rounds? 👀`);
 }
 
 export async function drawWin(canvas: HTMLCanvasElement, {round, tank}: FirstWin) {
@@ -39,7 +40,7 @@ export async function drawWin(canvas: HTMLCanvasElement, {round, tank}: FirstWin
   await document.fonts.ready;
   canvas.width = 1920;
   canvas.height = 800;
-  canvas.setAttribute('aria-label', `First win in round ${round} with ${model.name} · AI Tank Arena`);
+  canvas.setAttribute('aria-label', `${tr('First win')} · ${tr('ROUND')} ${round} · ${model.name} · AI Tank Arena`);
   const c = canvas.getContext('2d')!;
   c.fillStyle = '#071533';
   c.fillRect(0, 0, 1920, 800);
@@ -55,13 +56,13 @@ export async function drawWin(canvas: HTMLCanvasElement, {round, tank}: FirstWin
     c.fillText(text, 0, 0, width);
     c.restore();
   }
-  line('FIRST WIN!', 258, 202, '#fff', 106, 886);
-  line(round === 1 ? 'On my first try!' : `It took me ${round} rounds.`, 393, 90, gold);
-  line('These AI tanks are way too smart.', 528, 56, '#d7e4ff');
+  line(tr('FIRST WIN!'), 258, 202, '#fff', 106, 886);
+  line(round === 1 ? tr('On my first try!') : phrase('firstRounds',`It took me ${round} rounds.`,round), 393, 90, gold);
+  line(tr('These AI tanks are way too smart.'), 528, 56, '#d7e4ff');
   c.fillStyle = '#ad9052';
   c.fillRect(116, 612, 940, 3);
   line('aitankarena.com', 698, 52, '#fff', 116, 442);
-  line(round === 1 ? 'Can you match it?' : `Can you beat ${round}?`, 698, 52, gold, 608, 454);
+  line(round === 1 ? tr('Can you match it?') : phrase('firstBeat',`Can you beat ${round}?`,round), 698, 52, gold, 608, 454);
   return cardBlob(canvas);
 }
 
@@ -95,7 +96,7 @@ export function shareWin(canvas: HTMLCanvasElement, { round, tank }: FirstWin, b
     try {
       await navigator.clipboard.writeText(value);
       clearTimeout(hintTimer);
-      hint.textContent = value === SITE_URL ? 'Link copied!' : 'Caption and link copied!';
+      hint.textContent = value === SITE_URL ? tr('Link copied!') : tr('Caption and link copied!');
       hintTimer = setTimeout(() => { hint.textContent = ''; }, 3000);
     } catch {
       clearTimeout(hintTimer);
@@ -109,28 +110,28 @@ export function shareWin(canvas: HTMLCanvasElement, { round, tank }: FirstWin, b
 
   const heading = document.createElement('div');
   heading.className = 'win-link-heading';
-  const captionButton = action(ICONS.copy, 'Copy text & link', () => copyText(caption));
-  captionButton.append('Copy text & link');
-  const save = action(ICONS.download, 'Save image', () => {
+  const captionButton = action(ICONS.copy, tr('Copy text & link'), () => copyText(caption));
+  captionButton.append(tr('Copy text & link'));
+  const save = action(ICONS.download, tr('Save image'), () => {
     const link = document.createElement('a');
     link.download = 'ai-tank-first-win.png';
     link.href = blob ? URL.createObjectURL(blob) : copy.toDataURL();
     link.click();
     if (blob) setTimeout(() => URL.revokeObjectURL(link.href), 2000);
   });
-  heading.append('Game link', captionButton, save);
+  heading.append(tr('Game link'), captionButton, save);
 
   const linkRow = document.createElement('div');
   linkRow.className = 'win-link';
-  linkRow.append(SITE_URL, action(ICONS.copy, 'Copy link', () => copyText(SITE_URL)));
+  linkRow.append(SITE_URL, action(ICONS.copy, tr('Copy link'), () => copyText(SITE_URL)));
 
   const title = document.createElement('div');
-  title.textContent = 'Share to';
+  title.textContent = tr('Share to');
   const channels = socialLinks(text, SITE_URL, true);
   const file = blob && new File([blob], 'ai-tank-first-win.png', { type: 'image/png' });
   const data = file && { files: [file], text, url: SITE_URL };
   if (data && typeof navigator.share === 'function' && navigator.canShare?.(data)) {
-    const native = action(ICONS.share, 'Share with image', async () => {
+    const native = action(ICONS.share, tr('Share with image'), async () => {
       hint.textContent = '';
       try { await navigator.share(data); }
       catch (error) {
@@ -140,7 +141,7 @@ export function shareWin(canvas: HTMLCanvasElement, { round, tank }: FirstWin, b
         }
       }
     });
-    native.append('More');
+    native.append(tr('More'));
     channels.append(native);
   }
   body.append(copy, heading, linkRow, hint, title, channels);

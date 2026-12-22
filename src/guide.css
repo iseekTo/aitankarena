@@ -1,0 +1,45 @@
+.arena-menu #oneShot { color:var(--accent); }
+body:has(.play-guide[open]) { overflow:hidden; }
+.play-guide {
+  width:min(540px,96vw); max-width:none; max-height:94dvh; padding:16px clamp(12px,4vw,26px);
+  border:1px solid #485c86; border-radius:18px; color:var(--text); text-align:center;
+  background:linear-gradient(#202e4a,#11192d); box-shadow:0 20px 90px #0009;
+}
+.play-guide::backdrop { background:#040917cf; backdrop-filter:blur(5px); }
+.play-guide header,.play-guide footer { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.play-guide header { border-bottom:1px solid var(--line2); padding-bottom:10px; font-weight:700; }
+.play-guide header span { margin-left:auto; color:#bdcce5; }
+.play-guide button,.shot-page > nav button { font:700 16px var(--body); background:#263555; border:1px solid #56698c; border-radius:8px; padding:8px 12px; }
+.play-guide header button { padding:0; width:34px; font-size:24px; }
+.play-guide section { padding:20px 0 12px; }
+.play-guide section b { color:var(--accent); text-transform:uppercase; letter-spacing:.12em; }
+.play-guide h2 { font:clamp(20px,5vw,26px) var(--display); margin:6px 0 16px; }
+.play-guide section > svg {
+  width:min(95%,340px,49dvh); border:2px solid #556d95; border-radius:9px;
+  background:linear-gradient(#263550 1px,transparent 1px),linear-gradient(90deg,#263550 1px,transparent 1px),#0d1628;
+  background-size:22px 22px;
+}
+.play-guide p { text-wrap:pretty; margin:12px auto 0; font-size:18px; line-height:1.35; max-width:420px; min-height:5.4em; }
+.play-guide footer { border-top:1px solid var(--line2); padding:14px 0; }
+.play-guide footer > button:last-child { color:#231800; background:var(--accent); }
+.play-guide footer div { display:flex; }
+.play-guide footer div button { padding:0; width:clamp(14px,4.5vw,28px); border:0; background:transparent; height:36px; }
+.play-guide footer div button::after { content:''; display:block; height:5px; border-radius:6px; margin:2px; background:#556888; }
+.play-guide footer div [aria-current=true]::after { background:var(--accent); }
+.play-guide button:disabled { opacity:.5; }
+.play-guide a { color:#c2cfe6; }
+@media(max-width:370px),(max-height:620px) {
+  .play-guide { padding:9px; }
+  .play-guide section { padding:10px 0; }
+  .play-guide p { font-size:16px; }
+  .play-guide footer > button { padding:7px; }
+}
+.christmas-title { position:relative; }
+.christmas-title::before {
+  content:''; position:absolute; width:.88em; height:.79em; top:-.46em; left:-.25em; transform:rotate(-19deg);
+  background:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 52'%3E%3Cpath fill='%23e63948' d='M5 39Q16 -13 44 9L54 22 38 17 48 39Z'/%3E%3Cpath fill='%23ab2639' d='M29 16L40 19 48 39H34Z'/%3E%3Crect fill='white' x='1' y='34' width='51' height='13' rx='6'/%3E%3Ccircle fill='white' cx='52' cy='24' r='7'/%3E%3C/svg%3E");
+}
+.level-guide section { padding:12px 0 18px; }
+.level-guide p { min-height:0; text-wrap:balance; }
+.level-guide footer { justify-content:center; padding-bottom:0; }
+.level-guide footer button { min-width:45%; }

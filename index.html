@@ -29,6 +29,7 @@
     <meta name="apple-mobile-web-app-title" content="Tank Arena" />
     <style>html { background: #0b1020; }</style>
     <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="./src/guide.css" />
   </head>
   <body>
     <div id="app" class="app">
@@ -152,9 +153,10 @@
       <div class="select" id="selectScreen" inert>
         <div class="select-inner">
           <nav class="arena-menu website-only" aria-label="Arena">
+
             <a id="myClips" href="./replays"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="4"/><path fill="currentColor" stroke="none" d="M10 8v8l6-4z"/></svg>Highlights</a>
             <a href="./ai-tank-rankings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V10h6V4h6v10h6v6H3Zm6-10v10m6-6v6"/></svg>Ranks</a>
-            <span aria-disabled="true">Challenges <small>Soon</small></span>
+            <a href="./one-shot" id="oneShot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 0v6m0 12v6M0 12h6m12 0h6"/></svg>One Shot</a>
           </nav>
           <div class="select-head">
             <h1 class="logo"><span class="logo-ai">AI</span> TANK ARENA</h1>
@@ -169,7 +171,7 @@
             <span class="select-diff" id="selectDiff">Bots <b>normal</b> · Bullets <b>slow</b> · 10-round series</span>
             <button class="link-btn" id="btnSelRecords">My Stats</button>
             <button class="link-btn" id="btnSelSettings">Settings</button>
-            <a class="link-btn" href="#howto">How to play ↓</a>
+            <button class="link-btn" id="howPlay">How to play</button>
           </div>
         </div>
       </div>
@@ -177,8 +179,8 @@
 
     <section class="below" id="below">
       <div class="below-inner">
-        <section class="panel howto" id="howto">
-          <h2 class="panel-h"><span>How to play</span><small>one hit · one kill</small></h2>
+        <h2 class="howto-title" id="howto">How to play</h2>
+        <section class="panel howto" aria-labelledby="howto">
           <div class="howto-grid">
             <div>
               <h3>Goal</h3>
@@ -197,6 +199,10 @@
               <p>Crates drop 15, 30 and 50 seconds into each round. Drive over one for 5 s of <b class="c-stealth">Stealth</b> (invisible), <b class="c-phase">Phase</b> (bullets pass through walls) or <b class="c-berserk">Berserk</b> (invincible + faster bullets).</p>
             </div>
             <div>
+              <h3>Strategy</h3>
+              <p>Start near a corner with a clear exit. When two bots trade shots, wait for the first bounce to pass before crossing. If a wall blocks your target, aim halfway between you and the target on the opposite wall when both tanks are equally far from it.</p>
+            </div>
+            <div>
               <h3>The bots</h3>
               <p><b class="c-gpt">GPT</b> balanced · <b class="c-claude">Claude</b> evasive bank-shot tactician · <b class="c-deepseek">DeepSeek</b> aggressive rusher · <b class="c-gemini">Gemini</b> mobile skirmisher · <b class="c-grok">Grok</b> unpredictable trick-shot maverick.</p>
             </div>
@@ -205,7 +211,7 @@
         <section class="arena-guide website-only">
           <div>
             <h2>Can you beat the Tank Arena AI?</h2>
-            <p>AI Tank Arena is a free online tank game against four AI bots. Pick one of five tanks and the computer takes the other four. Each round gives the same arena a fresh maze layout. Play in your browser on desktop or mobile, with no download or account. <a href="#app" >Choose your tank ↑</a></p>
+            <p>AI Tank Arena is a free online tank game against four AI bots. Pick one of five tanks and the computer takes the other four. Each round gives the same arena a fresh maze layout. Play in your browser on desktop or mobile, with no download or account. <a href="#app" >Choose your tank ↑</a> or plan a bank shot in <a href="./one-shot">One Shot, the daily tank puzzle</a>.</p>
             
           </div>
           <div>
@@ -224,19 +230,14 @@
         </section>
         <section class="arena-guide questions-guide website-only">
           <div>
-            <h2>Game questions</h2>
+            <h2>Game questions</h2><!-- extra-faq -->
             <details open><summary>Are these real AI models?</summary><p>Each rival uses a scripted game strategy. The names are tributes. No language model drives a tank. <a href="./fun-ai-benchmark-games">What can a game benchmark tell you?</a></p></details>
             <details><summary>What counts as a win?</summary><p>Survive as the last tank to win one round. A series lasts ten rounds. Winning a round and finishing a series are tracked separately.</p></details>
-            <details><summary>Can friends play the same challenge?</summary><p>Share a challenge link during a series. Your friend can play the same sequence of seeds. Use the same screen orientation, difficulty and bullet speed for a closer comparison.</p></details>
           </div>
         </section>
         <section class="panel comments" id="commentsPanel" data-clarity-mask="true"></section>
 
-        <footer class="site-foot">
-          <nav class="foot-links" id="footLinks"><a href="./kill-cam">How replays work</a><a href="./replays">My highlights</a><a href="./terms">Terms</a><a href="./privacy">Privacy</a><a href="./contact">Contact</a><a href="./changelog">Changelog</a></nav>
-          <p>© 2026 AI Tank Arena · aitankarena.com</p>
-          <p class="disclaimer">Fan-made game. Not affiliated with or endorsed by OpenAI, Anthropic, Google, DeepSeek or xAI. Tank names are tributes; bots run scripted game AI, not the named models.</p>
-        </footer>
+        <!-- site-footer -->
       </div>
     </section>
 

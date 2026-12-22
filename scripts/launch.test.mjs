@@ -29,7 +29,7 @@ test('only hashed assets receive long caching, private pages cannot be indexed',
   for (const path of ['/assets/app.js', '/', '/privacy']) {
     assert.doesNotMatch((await fetchPage(path)).headers.get('Cache-Control') || '', /immutable/);
   }
-  for (const path of ['/?revive=test', '/replays?id=test']) {
+  for (const path of ['/?revive=test', '/replays?id=test', '/zh/replays?id=test']) {
     const res = await fetchPage(path);
     assert.equal(res.headers.get('Cache-Control'), 'no-store');
     assert.equal(res.headers.get('X-Robots-Tag'), 'noindex');
@@ -49,5 +49,15 @@ test('public pages have complete cards and the replay library skips analytics', 
     }
     assert.equal(tags.some(t => t.tag === 'script'), slug !== 'replays');
     assert.ok(!render(false).some(t => t.tag === 'script'));
+  }
+});
+
+test('One Shot is a public page with a stable canonical path', async () => {
+  assert.ok(pages('.').some(page => page.slug === 'one-shot'));
+  assert.match(readFileSync('index.html', 'utf8'), /href="\.\/one-shot"/);
+  for (const path of ['/one-shot.html', '/one-shot/']) {
+    const response = await fetchPage(path);
+    assert.equal(response.status, 308);
+    assert.equal(response.headers.get('Location'), 'https://aitankarena.com/one-shot');
   }
 });

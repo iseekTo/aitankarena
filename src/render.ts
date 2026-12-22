@@ -1,3 +1,4 @@
+import { t as tr } from './i18n';
 import { BULLET_R, COUNTDOWN, LANDSCAPE, MUZZLE_DIST, POWER_DURATION, POWERS, type PowerKind, type World } from './config';
 import type { Bullet, Game, Particle, Pickup, Tank } from './game';
 
@@ -160,7 +161,7 @@ export class Renderer {
     if (me && me.alive) this.drawEffectHud(me);
 
     if (g.phase === 'countdown') this.drawCountdown(g);
-    else if (g.phase === 'playing' && g.elapsed < 0.6) this.drawBig('GO!', '#FFC93C', 1 - g.elapsed / 0.6, 1 + g.elapsed);
+    else if (g.phase === 'playing' && g.elapsed < 0.6) this.drawBig(tr('GO!'), '#FFC93C', 1 - g.elapsed / 0.6, 1 + g.elapsed);
   }
 
   private drawYouRing(t: Tank, time: number) {
@@ -236,7 +237,7 @@ export class Renderer {
 
   private drawLabel(t: Tank, you: boolean, preview: boolean) {
     const ctx = this.ctx;
-    const text = you ? `${t.model.name} (YOU)` : t.model.name;
+    const text = you ? `${t.model.name} ${tr('(YOU)')}` : t.model.name;
     ctx.font = `700 ${preview ? 14 : 12}px Rajdhani, "Arial Narrow", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
@@ -314,7 +315,7 @@ export class Renderer {
       ctx.strokeStyle = '#141A2B';
       ctx.strokeText(f.text, f.x, f.y);
       ctx.fillStyle = f.color;
-      ctx.fillText(f.text, f.x, f.y);
+      ctx.fillText(tr(f.text), f.x, f.y);
     }
     ctx.globalAlpha = 1;
   }
@@ -342,7 +343,7 @@ export class Renderer {
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#141A2B';
-      ctx.fillText(`${info.name} ${left.toFixed(1)}`, x + 28, y + 12.5);
+      ctx.fillText(`${tr(info.name)} ${left.toFixed(1)}`, x + 28, y + 12.5);
       ctx.textBaseline = 'alphabetic';
     });
   }

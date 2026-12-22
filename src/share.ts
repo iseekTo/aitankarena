@@ -1,10 +1,11 @@
+import { t as tr, homePath, locale } from './i18n';
 // Share: result card image + challenge link + ready-made invite text.
 import { MODELS, ROUNDS_PER_SERIES, type ModelDef, type ModelId } from './config';
 import type { Tank } from './game';
 import { drawTank, roundRect } from './render';
 import type { Stats } from './storage';
 
-export const SITE_URL = 'https://aitankarena.com/';
+export const SITE_URL = 'https://aitankarena.com'+homePath;
 export const CARD_W = 1200;
 export const CARD_H = 630; // Open Graph ratio — previews nicely on X / Facebook / Discord
 
@@ -38,6 +39,11 @@ export function readChallengeSeed(): number | null {
 
 export function shareText(d: ShareData): string {
   const s = d.series;
+  if (locale !== 'en') {
+    if (s?.done) return s.youWins ? tr('inviteWin',s.youWins,s.done,MODELS.find(m=>m.id===s.player)!.name) : tr('inviteLoss',s.done);
+    const y = d.stats.you;
+    return y.rounds ? tr('inviteStats',Math.round(y.wins*100/y.rounds),y.kills) : tr('invite');
+  }
   if (s && s.done > 0 && s.youWins === 0) {
     return `I got wiped out in ${s.done} straight rounds 💥 AI Tank Arena is brutal — can you survive my maze?`;
   }
@@ -109,16 +115,16 @@ export function drawCard(canvas: HTMLCanvasElement, d: ShareData) {
   let kicker: string, headline: string, stats: [string, string][];
   if (s && s.done > 0) {
     const finished = s.done >= ROUNDS_PER_SERIES;
-    kicker = finished ? 'SERIES COMPLETE' : `SERIES · ROUND ${s.done} / ${ROUNDS_PER_SERIES}`;
-    headline = `${s.youWins} WIN${s.youWins === 1 ? '' : 'S'}`;
+    kicker = finished ? tr('Series Complete').toUpperCase() : `${tr('ROUND')} ${s.done} / ${ROUNDS_PER_SERIES}`;
+    headline = locale!=='en' ? `${s.youWins} ${tr('Wins')}` : `${s.youWins} WIN${s.youWins === 1 ? '' : 'S'}`;
     const best = Math.max(...MODELS.map((x) => s.wins[x.id]));
     const champ = finished && s.youWins === best && MODELS.filter((x) => s.wins[x.id] === best).length === 1;
-    stats = [['Kills', String(s.youKills)], ['Rounds', `${s.done}`], [champ ? 'Champion' : 'Bot wins', champ ? '★' : String(s.done - s.youWins)]];
+    stats = [[tr('Kills'), String(s.youKills)], [tr('Rounds'), `${s.done}`], [champ ? tr('Champion') : tr('Bot wins'), champ ? '★' : String(s.done - s.youWins)]];
   } else {
     const y = d.stats.you;
-    kicker = 'MY RECORD';
-    headline = y.rounds ? `${Math.round((y.wins / y.rounds) * 100)}% WINS` : 'READY TO ROLL';
-    stats = [['Kills', String(y.kills)], ['Rounds', String(y.rounds)], ['Best streak', String(y.bestStreak)]];
+    kicker = tr('MY RECORD');
+    headline = y.rounds ? `${Math.round((y.wins / y.rounds) * 100)}% ${tr('Wins')}` : tr('READY TO ROLL');
+    stats = [[tr('Kills'), String(y.kills)], [tr('Rounds'), String(y.rounds)], [tr('Best streak'), String(y.bestStreak)]];
   }
   text(ctx, kicker, x0, 200, 24, '#ffc93c', 'left', 0, '700 24px Rajdhani, sans-serif', 4);
   text(ctx, headline, x0, 290, 86, '#ffffff', 'left', 8);
@@ -130,7 +136,7 @@ export function drawCard(canvas: HTMLCanvasElement, d: ShareData) {
     text(ctx, value, bx + 83, by + 64, 46, '#ffc93c', 'center', 4);
     text(ctx, label.toUpperCase(), bx + 83, by + 96, 18, '#8d9abb', 'center', 0, '700 18px Rajdhani, sans-serif', 2);
   });
-  text(ctx, 'Can you beat the bots?', x0, 520, 34, '#e8edf8', 'left', 4);
+  text(ctx, tr('Can you beat the bots?'), x0, 520, 34, '#e8edf8', 'left', 4);
   text(ctx, 'aitankarena.com', x0, 566, 26, '#ffc93c', 'left', 0, '700 28px Rajdhani, sans-serif', 1);
 }
 
@@ -143,9 +149,9 @@ function text(
   ctx.textAlign = align;
   ctx.textBaseline = 'alphabetic';
   if ('letterSpacing' in ctx && spacing) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${spacing}px`;
-  if (shadow) { ctx.fillStyle = '#000'; ctx.fillText(s, x, y + shadow); }
+  if (shadow) { ctx.fillStyle = '#000'; ctx.fillText(s, x, y + shadow, align === 'center' ? 165 : 550); }
   ctx.fillStyle = color;
-  ctx.fillText(s, x, y);
+  ctx.fillText(s, x, y, align === 'center' ? 165 : 550);
   ctx.restore();
 }
 

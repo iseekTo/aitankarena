@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>One Shot — Daily Ricochet Tank Puzzle | AI Tank Arena</title>
+  <meta name="description" content="Play One Shot, a free daily tank puzzle. Aim a single bullet around walls and hit every red tank in five tries. A new board opens at midnight UTC." />
+  <link rel="canonical" href="https://aitankarena.com/one-shot" />
+  <link rel="icon" href="./favicon.svg" />
+  <link rel="stylesheet" href="./src/style.css" />
+  <link rel="stylesheet" href="./src/pages.css" />
+  <link rel="stylesheet" href="./src/one-shot.css" />
+  <link rel="stylesheet" href="./src/guide.css" />
+</head>
+<body>
+  <main class="shot-page">
+    <nav><a href="./">← AI Tank Arena</a>
+
+      <button id="howPlay">How to play</button></nav>
+    <div class="shot-layout">
+    <section class="one-shot" aria-busy="true" aria-label="One Shot puzzle">
+    <header><h1>One <em>Shot</em></h1></header>
+    <p>One bullet. Five tries. A new puzzle every day.</p>
+    <section class="os-level">
+      <strong></strong><b></b>
+    </section>
+    <svg viewBox="0 0 600 400" role="img"><text x="300" y="206" text-anchor="middle" font-size="24" fill="#c4d0e8">Loading puzzle…</text></svg>
+    <div class="os-status" aria-live="polite"></div>
+    <div class="os-history"></div>
+    <div class="os-controls">
+      <button data-turn="-1" aria-label="Turn left">−</button><output></output><button data-turn="1" aria-label="Turn right">+</button>
+      <button class="os-fire">FIRE <kbd>Enter</kbd></button>
+    </div>
+    <footer></footer>
+    </section>
+    <aside class="shot-side">
+    <article class="shot-guide" id="rules">
+      <div data-level="the-blind-spot" hidden><h2>The Blind Spot</h2><p>Bank one shot over the central wall to hit the red tank on the right.</p></div>
+      <div data-level="around-the-corner" hidden><h2>Around the Corner</h2><p>Use one bounce to get around the L-shaped wall and hit the red tank below it.</p></div>
+      <div data-level="trust-the-wall" hidden><h2>Trust the Wall</h2><p>Get past the first wall and hit the red tank between the two barriers in at most two bounces.</p></div>
+      <div data-level="impossible-angle" hidden><h2>Impossible Angle</h2><p>Thread the narrow gap along the top and hit the upper-right tank in at most two bounces.</p></div>
+      <div data-level="two-birds" hidden><h2>Two Birds</h2><p>Hit both red tanks with the same bullet in at most two bounces.</p></div>
+      <div data-level="the-long-way-home" hidden><h2>The Long Way Home</h2><p>Weave past the staggered walls and hit the bottom-right tank in at most three bounces.</p></div>
+      <div data-level="think-outside-the-box" hidden><h2>Think Outside the Box</h2><p>Shoot through the gap at the bottom of the box and hit the tank outside on the left in at most three bounces.</p></div>
+    </article>
+    <section class="os-stats" aria-live="polite"></section>
+    </aside>
+    </div>
+    <article class="shot-info">
+      <h2>When does the daily puzzle reset?</h2>
+      <p>Everyone gets the same puzzle at midnight UTC. The seven maps rotate weekly.</p>
+      <h2>Common questions</h2>
+      <!-- extra-faq --><details><summary>Can I adjust a previous shot?</summary><p>Select its angle below the board, then tap − or + to turn by half a degree. Only firing costs a try.</p></details>
+      <details><summary>How is my rank calculated?</summary><p>Fewer shots win. If three players solve it in one shot, everyone who takes two shares fourth place.</p></details>
+      <details><summary>Will sharing give away the answer?</summary><p>Your friends see colored squares and your score. The angle and the path stay private.</p></details>
+    </article>
+    <section class="shot-benefits">
+      <h2>Why play One Shot?</h2>
+      <div class="benefit-grid">
+        <div>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5h12M8 2v3M5 8q2 6 8 8M12 5Q10 13 3 17M12 22l5-13 5 13M14 18h6"/></svg>
+          <h3>Five languages</h3><p>Switch languages without losing your shots today.</p>
+        </div>
+        <div>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 18 10 4l7 10m-5-1 5 1 1-5M5 4h10M20 17a2 2 0 1 0 0 4 2 2 0 1 0 0-4"/></svg>
+          <h3>A puzzle in one shot</h3><p>Bank a shot around a corner or pierce two tanks with one bullet.</p>
+        </div>
+        <div>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M9 15l2 2 4-4"/></svg>
+          <h3>A daily duel</h3><p>Compare shots with friends on the same board, wherever they are.</p>
+        </div>
+        <div>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2V4q0-2 2-2M11 18h2"/></svg>
+          <h3>Play anywhere</h3><p>Aim with a finger, a mouse or the arrow keys in your browser.</p>
+        </div>
+        <div>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6m1-1 5 3-5 3z"/></svg>
+          <h3>Watch the replay</h3><p>Replay the winning shot or see a solution after five misses.</p>
+        </div>
+        <div>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 12C9 8 8 7 6 7a5 5 0 0 0 0 10c4 0 8-10 12-10a5 5 0 0 1 0 10c-2 0-3-1-6-5Z"/></svg>
+          <h3>Free forever</h3><p>No account or subscription needed. Just open the game and play.</p>
+        </div>
+      </div>
+    </section>
+    <!-- site-footer -->
+  </main>
+  <script type="module" src="./src/one-shot.ts"></script>
+</body>
+</html>

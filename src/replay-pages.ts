@@ -1,3 +1,5 @@
+import { t, locale } from './i18n';
+import { dismissPopup } from './popup';
 import { trackEvent } from './events';
 import { replayKeys, category, clock, library, title, matchup, readVictory, removeClip, type Replay } from './replay';
 import { player, watch } from './replay-ui';
@@ -7,11 +9,11 @@ async function load(root: HTMLElement, id?: string) {
   try {
     const response = await fetch(id ? '/api/replays?id=' + encodeURIComponent(id) : '/ricochet.json');
     if (!response.ok) throw Error();
-    player(root, await response.json(), !id, id ? location.origin + '/replays?id=' + encodeURIComponent(id) : '');
+    player(root, await response.json(), !id, id ? new URL('./replays?id=',location.href).href + encodeURIComponent(id) : '');
   } catch {
     root.textContent = id
-      ? 'This link is invalid, expired or unavailable.'
-      : 'The demo could not load. Reload to try again.';
+      ? t('This link is invalid, expired or unavailable.')
+      : t('The demo could not load. Reload to try again.');
   }
 }
 
@@ -26,10 +28,10 @@ function confirmRemoval(trigger: HTMLButtonElement, onRemove: () => void) {
   const bubble = document.createElement('div');
   bubble.className = 'clip-confirm';
   bubble.setAttribute('role', 'dialog');
-  bubble.setAttribute('aria-label', 'Remove this clip?');
-  bubble.innerHTML = `<b>Remove this clip?</b>
-    <div>Shared links will still work.</div>
-    <div class="clip-confirm-actions"><button>Cancel</button><button>Remove</button></div>`;
+  bubble.setAttribute('aria-label', t('Remove this clip?'));
+  bubble.innerHTML = `<b>${t('Remove this clip?')}</b>
+    <div>${t('Shared links will still work.')}</div>
+    <div class="clip-confirm-actions"><button>${t('Cancel')}</button><button>${t('Remove')}</button></div>`;
   trigger.after(bubble);
   trigger.setAttribute('aria-expanded', 'true');
   const [cancel, confirm] = bubble.querySelectorAll('button');
@@ -55,10 +57,7 @@ function confirmRemoval(trigger: HTMLButtonElement, onRemove: () => void) {
     dismissRemoval = undefined;
     trigger.setAttribute('aria-expanded', 'false');
     if (bubble.contains(document.activeElement)) trigger.focus({ preventScroll: true });
-    bubble.inert = true;
-    bubble.classList.add('closing');
-    await Promise.allSettled(bubble.getAnimations().map((a) => a.finished));
-    bubble.remove();
+    await dismissPopup(bubble);
     if (remove) onRemove();
   }
   dismissRemoval = () => void close();
@@ -81,17 +80,17 @@ function confirmRemoval(trigger: HTMLButtonElement, onRemove: () => void) {
 
 const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.clip-tabs button'));
 const empty = {
-  all: 'No clips yet.',
-  wins: 'Win a round to save the whole battle here.',
-  kills: 'Your kills will appear here.',
-  deaths: 'Kill cam saves the last shot when you lose a final duel.',
+  all: t('No clips yet.'),
+  wins: t('Win a round to save the whole battle here.'),
+  kills: t('Your kills will appear here.'),
+  deaths: t('Kill cam saves the last shot when you lose a final duel.'),
 };
 function collection(root: HTMLElement) {
   const selected = tabs.find((tab) => tab.getAttribute('aria-selected') === 'true')!.id as keyof typeof empty;
   const counts = { all: 0, wins: 0, kills: 0, deaths: 0 };
   root.setAttribute('aria-labelledby', selected);
   dismissRemoval?.();
-  const dates = new Intl.DateTimeFormat(navigator.languages, {
+  const dates = new Intl.DateTimeFormat(locale, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -116,7 +115,7 @@ function collection(root: HTMLElement) {
       }
       const card = document.createElement('article');
       card.innerHTML =
-        '<button><canvas width="420" height="300"></canvas><strong></strong><span></span></button><footer><time></time><button>Remove</button></footer>';
+        `<button><canvas width="420" height="300"></canvas><strong></strong><span></span></button><footer><time></time><button>${t('Remove')}</button></footer>`;
       const canvas = card.querySelector('canvas')!;
       const scene = new ReplayScene(clip, true);
       scene.draw(clip.v === 2 ? 0.6 : 0.94);
@@ -138,7 +137,7 @@ function collection(root: HTMLElement) {
           replayKeys.set(full, key);
           if (card.isConnected) watch(full, () => open.focus({ preventScroll: true }));
         } catch {
-          card.querySelector('span')!.textContent = 'Could not load this replay from your browser.';
+          card.querySelector('span')!.textContent = t('Could not load this replay from your browser.');
         } finally {
           open.disabled = false;
         }
@@ -157,9 +156,9 @@ function collection(root: HTMLElement) {
     }
     for (const tab of tabs) tab.querySelector('span')!.textContent = String(counts[tab.id as keyof typeof counts]);
     if (!root.children.length)
-      root.innerHTML = `<p>${empty[selected]} <a href="./">Play a round</a> or <a href="./kill-cam">watch a ricochet</a>.</p>`;
+      root.innerHTML = `<p>${empty[selected]} <a href="./">${t('Play a round')}</a> · <a href="./kill-cam">${t('watch a ricochet')}</a></p>`;
   } catch {
-    root.textContent = 'Could not read highlights. Allow site storage to keep clips here.';
+    root.textContent = t('Could not read highlights. Allow site storage to keep clips here.');
   }
 }
 const demo = document.getElementById('demo');

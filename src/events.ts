@@ -1,6 +1,7 @@
 import type { Difficulty, ModelId } from './config';
 
 export const events = [
+  'arena_guide_open', 'one_shot_guide_open', 'one_shot_open', 'one_shot_fire', 'one_shot_complete', 'one_shot_share',
   'tank_select', 'game_start', 'round_end', 'series_complete',
   'highlights_click', 'highlights_open', 'my_stats_click', 'kill_cam_play', 'kill_replay_play', 'victory_play',
   'replay_share', 'replay_download', 'shared_replay_view',
@@ -8,6 +9,7 @@ export const events = [
 ] as const;
 type EventName = typeof events[number];
 type Fields = {
+  attempt?: number;
   tank?: ModelId;
   difficulty?: Difficulty;
   round_number?: number;
@@ -38,9 +40,9 @@ function clean(input: Fields) {
     const value = input[key as keyof Fields];
     if (typeof value === 'string' && allowed.includes(value)) out[key] = value;
   }
-  for (const key of ['round_number', 'kills', 'wins'] as const) {
+  for (const key of ['attempt', 'round_number', 'kills', 'wins'] as const) {
     const n = input[key];
-    if (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 100) out[key] = n;
+    if (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= (key === 'attempt' ? 5 : 100)) out[key] = n;
   }
   return out;
 }

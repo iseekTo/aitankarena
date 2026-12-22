@@ -39,6 +39,7 @@ body:has(.play-guide[open]) { overflow:hidden; }
   content:''; position:absolute; width:.88em; height:.79em; top:-.46em; left:-.25em; transform:rotate(-19deg);
   background:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 52'%3E%3Cpath fill='%23e63948' d='M5 39Q16 -13 44 9L54 22 38 17 48 39Z'/%3E%3Cpath fill='%23ab2639' d='M29 16L40 19 48 39H34Z'/%3E%3Crect fill='white' x='1' y='34' width='51' height='13' rx='6'/%3E%3Ccircle fill='white' cx='52' cy='24' r='7'/%3E%3C/svg%3E");
 }
+.level-guide header,.level-guide footer { border:0; }
 .level-guide section { padding:12px 0 18px; }
 .level-guide p { min-height:0; text-wrap:balance; }
 .level-guide footer { justify-content:center; padding-bottom:0; }

@@ -99,6 +99,7 @@ export function bindPuzzleGuide() {
     const key = 'ata.guide.puzzle.' + slug;
     for (const rule of rules) rule.hidden = rule.dataset.level !== slug;
     const goal = document.querySelector('#rules [data-level]:not([hidden]) p')!;
+    document.getElementById('daily-goal')!.textContent = goal.textContent;
     function open() {
       if (document.querySelector('.play-guide')) return;
       const walls = p.walls.slice(4).map(({x,y,w,h}) =>
@@ -107,7 +108,7 @@ export function bindPuzzleGuide() {
       dialog.className = 'play-guide level-guide';
       dialog.setAttribute('aria-labelledby','level-title');
       dialog.setAttribute('aria-describedby','level-goal');
-      dialog.innerHTML = `<header>${t('How to play')} · One Shot<button aria-label="${t('Close')}">×</button></header>
+      dialog.innerHTML = `<header>${t('How to play')}<button aria-label="${t('Close')}">×</button></header>
         <section><h2 id="level-title">${t(p.title)}</h2>
           <svg aria-hidden="true" viewBox="0 0 600 400">${walls}${tank(...p.start,-45)}
           ${p.targets.map(([x,y])=>tank(x,y,135,true)).join('')}</svg>

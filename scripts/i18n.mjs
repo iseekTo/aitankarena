@@ -35,7 +35,7 @@ export function footer(column=0,slug='') {
   const nav = links.map(([url,label])=>`<a href="/${path}${url}">${d[label] ?? label}</a>`).join('');
   return `<footer class="site-foot website-only" lang="${lang}">
     <div class="foot-head">
-      <h2>${compact?'One Shot':'AI Tank Arena'}</h2>
+      <h2>${'AI Tank Arena'}</h2>
       <div class="foot-settings">${menu}${localizeTheme(theme,d)}</div>
     </div>
     ${compact?'':`<p class="foot-intro">${d.siteIntro}</p>
